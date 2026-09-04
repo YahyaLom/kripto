@@ -1,0 +1,105 @@
+# Bot ayarlari. Anahtarlar burada DEGIL, .env dosyasinda tutulur.
+
+exchange:
+  id: binance
+  quote: USDT            # islem para birimi
+
+timeframe: 4h            # mum periyodu: 15m, 1h, 4h  (1h backtestte zararli cikti, 4h daha iyi)
+
+# Varsayilan strateji. Profiller bunun uzerine kendi degerlerini yazar.
+strategy:
+  ema_fast: 10           # walk-forward'da 8 donemin 6'sinda secildi
+  ema_slow: 50
+  ema_trend: 200         # fiyat bunun ustundeyse "yukselis trendi"
+  rsi_period: 14
+  rsi_min: 40
+  rsi_max: 80
+  atr_period: 14
+  atr_stop_mult: 5.0     # stop-loss = giris - 5 x ATR (piramitle birlikte 4'ten 5'e cikarildi; dar stoplar 1h'de surekli vurulmustu)
+  atr_tp_mult: null      # take-profit YOK: kazanan islem iz suren stop ile kosar (sayi verirsen TP = giris + n x ATR)
+  trailing: true         # iz suren stop acik mi
+  # --- giris mekanizmasi (2026-09-04 cok pencereli testle secildi) ---
+  entry_mode: state      # cross: kesisim aninda gir | state: trend surdukce (stop yedikten sonra da) gir | donchian: kanal kirilimi
+  reentry_cooldown_bars: 6   # state modunda cikistan sonra kac mum bekleyip yeniden girebilir (4h x 6 = 1 gun)
+  donchian_entry: 55     # sadece entry_mode=donchian icin
+  donchian_exit: 20
+  # --- cikis mekanizmasi ---
+  exit_mode: atr_trail   # atr_trail: stop = zirve - k x ATR | pct_trail: %activate sonra zirveden %trail dususte sat | ema: sinyalle cik
+  trail_activate_pct: 0.15   # sadece exit_mode=pct_trail icin (testte atr_trail'den kotu cikti)
+  trail_pct: 0.05
+  signal_exit: false     # true: EMA asagi kesisiminde de sat | false: SADECE iz suren stop ile cik (dik yukselislerde icerde kalir)
+  # --- piramit (Turtle): trend lehimize gittikce kademe ekle ---
+  pyramid_max_units: 4   # toplam kademe (1 = piramit kapali). Her kademe ilk giris gibi boyutlanir
+  pyramid_step_atr: 0.5  # son kademeden bu kadar ATR yukari gidince yeni kademe
+
+# Hesap geneli risk kurallari (tum profiller icin ortak sinirlar)
+risk:
+  risk_per_trade: 0.01          # islem basina profil butcesinin %1'i (profil ezebilir)
+  max_open_positions: 5         # hesap genelinde ayni anda en fazla acik pozisyon
+  max_pair_allocation: 0.50     # tek cifte profil butcesinin en fazla %50'si (profil ezebilir)
+  sizing_mode: risk             # risk: (butce x risk%) / stop mesafesi | fraction: butcenin sabit yuzdesi
+  fraction_of_budget: 0.4       # sadece sizing_mode=fraction icin
+  daily_loss_limit: 0.03        # gunluk %3 zarar -> o gun yeni islem yok
+  max_drawdown_limit: 0.30      # zirveden %30 dusus -> bot durur. Piramitli ayar 2024-26 testinde en fazla %24 dustu.
+                                #   Daha az risk istersen: pyramid_max_units 2 + stop 4 -> dusus ~%20, getiri yariya iner
+  max_consecutive_errors: 5
+
+# Coin gruplari. Her grubun kendi coinleri, strateji farklari ve risk sinirlari var.
+profiles:
+  major:
+    label: "Buyuk coinler"
+    pairs: [BTC/USDT, ETH/USDT]
+    strategy: {}                          # varsayilan strateji aynen
+    risk:
+      risk_per_trade: 0.01                # kademe basina butcenin %1'i (4 kademe dolunca ~%4 risk). 0.015 -> getiri +183%, dusus %29
+      max_open_positions: 2
+      max_pair_allocation: 0.50
+  alt:
+    label: "Kucuk coinler"
+    pairs: [BNB/USDT, SOL/USDT, XRP/USDT, ADA/USDT, DOGE/USDT, AVAX/USDT, LINK/USDT, DOT/USDT, LTC/USDT, TRX/USDT]
+    strategy:
+      atr_stop_mult: 5.0                  # kucuk coinlerde ignelere karsi genis stop (tarama sonucu)
+      rsi_min: 40
+      signal_exit: true                   # kucuklerde test edilen davranis: EMA kesisiminde sat
+      pyramid_max_units: 1                # kucuklerde piramit kapali (test edilmedi)
+    risk:
+      risk_per_trade: 0.005               # daha dusuk risk: islem basina profil butcesinin %0.5'i
+      max_open_positions: 3
+      max_pair_allocation: 0.25
+
+# Sermayenin profillere dagilimi. Panelden degistirilince panel ayari gecerli olur (veritabaninda saklanir).
+allocation:
+  major: 0.8
+  alt: 0.2
+
+backtest:
+  initial_capital: 1000
+  fee: 0.001                    # %0.1 Binance spot komisyonu
+  slippage: 0.0005              # %0.05 kayma
+  history_days: 730             # kac gunluk veri cekilsin
+
+paper:
+  initial_capital: 1000
+  fee: 0.001
+  slippage: 0.0005
+
+# Bot kasasi: bot hesaptaki tum bakiyeyi degil, sadece bu tutari kullanir (hesaptaki diger coinler sayilmaz).
+# null = hesaptaki tum serbest USDT. Testnet'te 1000 -> gercek para provasi. Gercek parada da baslangicta kucuk tutun.
+testnet:
+  capital: 1000
+live:
+  capital: null
+
+loop:
+  poll_seconds: 30              # fiyat/stop kontrol sikligi (saniye)
+  candles_needed: 300           # sinyal icin gereken mum sayisi (ema_trend + pay)
+
+optimize:
+  train_days: 240
+  test_days: 60
+  grid:
+    ema_fast: [10, 20, 30]
+    ema_slow: [50, 100]
+    atr_stop_mult: [3.0, 4.0, 5.0]
+    atr_tp_mult: [null, 4.0]      # null = kar-al yok
+    rsi_min: [40, 50]

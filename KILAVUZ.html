@@ -1,0 +1,227 @@
+<title>kriptoBot Kullanım Kılavuzu</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f6f4ee; --surface:#fffdf8; --line:#dcd8cc; --ink:#1c1b17; --ink2:#55524a; --muted:#8a867b;
+  --accent:#2457a8; --accent-soft:#e3ebf8; --orange:#b8531f; --good:#1f7a3a; --bad:#b3261e; --warn:#8a5a00;
+  --mono:"IBM Plex Mono",Consolas,monospace; --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --disp:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#15161a;--surface:#1d1f25;--line:#33363e;--ink:#ecebe4;--ink2:#b9b6ac;--muted:#7f7c73;--accent:#7aa6ff;--accent-soft:#233252;--orange:#e07a45;--good:#4fbf74;--bad:#f07168;--warn:#e0b04a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#15161a;--surface:#1d1f25;--line:#33363e;--ink:#ecebe4;--ink2:#b9b6ac;--muted:#7f7c73;--accent:#7aa6ff;--accent-soft:#233252;--orange:#e07a45;--good:#4fbf74;--bad:#f07168;--warn:#e0b04a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans)}
+a{color:var(--accent)}
+.wrap{max-width:1180px;margin:0 auto;padding:32px 24px 80px;display:grid;grid-template-columns:230px 1fr;gap:40px}
+@media (max-width:860px){.wrap{grid-template-columns:1fr;gap:20px}nav.toc{position:static}}
+nav.toc{position:sticky;top:20px;align-self:start;font-size:14px}
+nav.toc .eyebrow{font:600 11px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+nav.toc a{display:block;color:var(--ink2);text-decoration:none;padding:5px 0;border-left:2px solid var(--line);padding-left:12px}
+nav.toc a:hover,nav.toc a:focus-visible{color:var(--accent);border-color:var(--accent);outline:none}
+header.top{grid-column:1/-1;border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:8px}
+header.top h1{font:700 40px/1.05 var(--disp);margin:0 0 8px;text-wrap:balance}
+header.top p{margin:0;color:var(--ink2);max-width:62ch}
+main{min-width:0}
+section{margin-bottom:44px}
+h2{font:700 26px/1.15 var(--disp);margin:0 0 6px;text-wrap:balance}
+h2 small{display:block;font:500 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+h3{font:600 17px/1.3 var(--sans);margin:22px 0 6px}
+p{max-width:68ch;margin:8px 0}
+ul{max-width:70ch;padding-left:20px}li{margin:4px 0}
+code,kbd{font:500 .92em var(--mono);background:var(--accent-soft);color:var(--ink);padding:1px 6px;border-radius:4px}
+pre{font:14px/1.5 var(--mono);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:12px 14px;overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:15px}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+td.k{font-family:var(--mono);font-size:14px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:14px 0}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px 16px}
+.box h4{margin:0 0 6px;font:600 15px/1.3 var(--sans)}
+.box p{font-size:14px;color:var(--ink2);margin:0}
+.box .tag{display:inline-block;font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:4px 7px;border-radius:3px;margin-bottom:8px}
+.tag.now{background:var(--accent);color:#fff}.tag.off{background:var(--line);color:var(--ink2)}.tag.lock{background:var(--bad);color:#fff}
+.callout{border-left:3px solid var(--accent);background:var(--surface);padding:12px 16px;border-radius:0 6px 6px 0;margin:14px 0;max-width:72ch}
+.callout.warn{border-color:var(--warn)}.callout.bad{border-color:var(--bad)}
+.callout b{font-weight:600}
+.anat{display:grid;grid-template-columns:1fr;gap:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--surface)}
+.anat .row{display:grid;grid-template-columns:200px 1fr;gap:16px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.anat .row:last-child{border-bottom:0}
+.anat .name{font:600 14px/1.4 var(--sans)}
+.anat .name small{display:block;font:400 12px/1.3 var(--mono);color:var(--muted);margin-top:2px}
+.anat .what{font-size:14.5px;color:var(--ink2)}
+.anat .what b{color:var(--ink);font-weight:600}
+@media (max-width:600px){.anat .row{grid-template-columns:1fr;gap:4px}}
+.check li{list-style:none;position:relative;padding-left:26px}
+.check li::before{content:"";position:absolute;left:0;top:7px;width:14px;height:14px;border:1.5px solid var(--accent);border-radius:3px}
+.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.legend{display:inline-block;width:22px;height:3px;vertical-align:middle;border-radius:2px;margin-right:6px}
+dl{max-width:72ch}dt{font-weight:600;margin-top:10px}dd{margin:2px 0 0 0;color:var(--ink2)}
+</style>
+
+<div class="wrap">
+<header class="top">
+  <h1>kriptoBot Kullanım Kılavuzu</h1>
+  <p>Bilgisayarınızda çalışan alım-satım botunun parçaları, paneldeki her kutunun anlamı ve her gün neye bakmanız gerektiği. Sıfırdan başlayan biri için yazıldı.</p>
+</header>
+
+<nav class="toc">
+  <div class="eyebrow">İçindekiler</div>
+  <a href="#parcalar">1. Sistem üç parçadan oluşur</a>
+  <a href="#dosyalar">2. Çift tıklanan dosyalar</a>
+  <a href="#modlar">3. Modlar: paper, testnet, live</a>
+  <a href="#canli">4. Panel: Canlı sekmesi</a>
+  <a href="#senaryo">5. Panel: Senaryo sekmesi</a>
+  <a href="#takip">6. Her gün neye bakmalıyım</a>
+  <a href="#telegram">7. Telegram mesajları</a>
+  <a href="#sss">8. Sık sorulanlar</a>
+  <a href="#sozluk">9. Sözlük</a>
+</nav>
+
+<main>
+
+<section id="parcalar">
+  <h2><small>Bölüm 1</small>Sistem üç parçadan oluşur</h2>
+  <div class="grid">
+    <div class="box"><h4>Bot</h4><p>Siyah komut penceresi. 30 saniyede bir fiyatlara bakar, 4 saatte bir mum kapanınca karar verir, gerekirse Binance'e emir gönderir. Pencere kapanırsa bot durur.</p></div>
+    <div class="box"><h4>Panel</h4><p>Tarayıcıda <code>localhost:8080</code>. Botun kayıt defterini okur ve gösterir. Sadece izleme aracıdır; tek istisna sermaye dağılımı kaydırıcısı, o botu etkiler.</p></div>
+    <div class="box"><h4>Telegram</h4><p>Bot her alım, satış, hata ve günlük özeti telefonunuza yazar. Bilgisayarın başında olmadan da olan biteni görürsünüz.</p></div>
+  </div>
+  <p>Bot ve panel birbirinden bağımsızdır. Panel kapalıyken bot çalışmaya devam eder. Bot kapalıyken panel son kayıtları göstermeye devam eder, sadece yeni bir şey olmaz.</p>
+  <p>Her şey tek bir dosyada birikir: <code>data/bot.db</code>. Pozisyonlar, emirler, sermaye geçmişi orada. Bot yeniden başlayınca kaldığı yerden devam eder, açık pozisyonlarını unutmaz.</p>
+</section>
+
+<section id="dosyalar">
+  <h2><small>Bölüm 2</small>Çift tıklanan dosyalar</h2>
+  <div class="tbl"><table>
+    <tr><th>Dosya</th><th>Ne yapar</th><th>Ne zaman kullanılır</th></tr>
+    <tr><td class="k">run_testnet.bat</td><td>Botu <b>testnet</b> modunda başlatır: Binance'in sahte para hesabına gerçek emir gönderir. Şu an çalışan bu.</td><td>Her gün. Bilgisayar yeniden başladıysa buna çift tıklayın.</td></tr>
+    <tr><td class="k">run_dashboard.bat</td><td>Paneli başlatır ve tarayıcıyı açar.</td><td>Panele bakmak istediğinizde. Açık bırakabilirsiniz.</td></tr>
+    <tr><td class="k">run_paper.bat</td><td>Botu <b>paper</b> modunda başlatır: hiçbir borsaya emir gitmez, bot alım satımı sadece kendi defterinde yapar.</td><td>Şu an gerek yok. Testnet anahtarı olmayan biri için ya da ikinci bir deney için.</td></tr>
+  </table></div>
+  <div class="callout"><b>Bat penceresi otomatik yeniden başlatır.</b> Bot bir hatayla kapanırsa pencere 30 saniye bekleyip botu tekrar açar. Botu gerçekten durdurmak için pencereyi kapatın.</div>
+  <p>Aynı anda iki testnet botu çalıştırmayın. İki pencere birbirinin pozisyonlarını görür ve ikisi de aynı coini satmaya kalkar.</p>
+</section>
+
+<section id="modlar">
+  <h2><small>Bölüm 3</small>Modlar: paper, testnet, live</h2>
+  <p>Mod, botun emirleri nereye gönderdiğini söyler. Strateji, kurallar ve panel her modda aynıdır. Her modun kayıtları ayrı tutulur; panelin sağ üstündeki seçici hangi modun kayıtlarına baktığınızı değiştirir.</p>
+  <div class="grid">
+    <div class="box"><span class="tag off">Sıfır risk</span><h4>paper</h4><p>Gerçek fiyatlar, sanal emirler. Borsa hesabı bile gerekmez. Bot "1.000 USDT'im var" diye başlar ve kendi kendine hesap tutar.</p></div>
+    <div class="box"><span class="tag now">Şu an çalışan</span><h4>testnet</h4><p>Binance'in deneme ortamı. Emirler gerçekten borsaya gider, gerçek emir numarası alır, ama para sahtedir. Emir kuralları, yuvarlama, komisyon gibi her şey gerçek hesapla aynıdır.</p></div>
+    <div class="box"><span class="tag lock">Kilitli</span><h4>live</h4><p>Gerçek para. <code>.env</code> dosyasında <code>LIVE_CONFIRM=yes</code> yazılmadan açılmaz. Gerçek API anahtarı ve Binance hesabı gerekir. Testnet sonuçlarını görmeden buraya geçmeyeceğiz.</p></div>
+  </div>
+  <p>Panelde <b>live</b> seçince şimdilik boş tablolar görürsünüz, çünkü o modda hiç işlem yapılmadı. <b>paper</b> de öyle. Sizi ilgilendiren <b>testnet</b>.</p>
+  <div class="callout"><b>Bot kasası.</b> Testnet hesabında 10.000 sahte USDT ve bir sürü sahte coin var. Bot bunları görmez; ayarda yazan 1.000 USDT ile çalışır. Böylece gördüğünüz her rakam, gerçek paraya 1.000 dolarla geçtiğinizde göreceğinizle aynı ölçekte.</div>
+</section>
+
+<section id="canli">
+  <h2><small>Bölüm 4</small>Panel: Canlı sekmesi</h2>
+  <p>Yukarıdan aşağıya sırayla. Sayfa her dakika kendini yeniler; sağ üstte "Güncellendi" saati yazar.</p>
+  <div class="anat">
+    <div class="row"><div class="name">Üst kutular<small>6 sayı</small></div><div class="what"><b>Toplam sermaye</b>: nakit + açık pozisyonların şu anki değeri. Başlangıca göre yüzde değişim altında yazar. <b>Nakit</b>: alım için hazır para. <b>Açık pozisyon</b>: kaç coin elde, anlık kâr/zararı. <b>Kapanan işlem</b>: bitmiş alım-satış sayısı ve kazanma oranı. <b>Gerçekleşen K/Z</b>: kapanmış işlemlerin toplam net sonucu, komisyonlar düşülmüş. <b>Zirve sermaye</b>: en yüksek görülen değer; bot bunun %30 altına inerse durur.</div></div>
+    <div class="row"><div class="name">Sermaye dağılımı<small>kaydırıcı</small></div><div class="what">Paranın ne kadarı büyük coinlere (BTC, ETH), ne kadarı küçüklere. <b>Kaydet</b> demeden hiçbir şey değişmez. Kaydedince bot 30 saniye içinde uygular, Telegram'a "Dağılım güncellendi" yazar. Açık pozisyonlar satılmaz, sadece yeni alımlar yeni bütçeye göre yapılır. 1.000 dolarla <b>%100 büyük</b> önerilir; küçük coin grubunun payı emir alt sınırına takılacak kadar küçük kalıyor.</div></div>
+    <div class="row"><div class="name">Gruplar<small>2 kart</small></div><div class="what">Her grubun bütçesi, ne kadarının pozisyonda olduğu, kaç pozisyon açık olduğu ve o grubun kâr/zararı. "İşlem başına risk" o grupta tek bir stop'un sermayeden ne götüreceğini söyler: büyük coinlerde bütçenin %1'i.</div></div>
+    <div class="row"><div class="name">Param nerede?<small>tablo</small></div><div class="what">Bot kasasındaki nakit ve elde tutulan her coinin miktarı ile USDT değeri. Toplamı üst kutudaki sermayeye eşittir. Gerçek paraya geçince aynı tablo gerçek cüzdanınızı gösterir.</div></div>
+    <div class="row"><div class="name">Sermaye grafiği<small>mavi çizgi</small></div><div class="what">Botun sermayesinin zaman içindeki seyri. Fareyi gezdirince o andaki değeri gösterir. Yatay gidiyorsa bot beklemede demektir, bozukluk değil. Aşağı kırılmalar stop'ların vurulduğu yerlerdir.</div></div>
+    <div class="row"><div class="name">Açık pozisyonlar<small>tablo</small></div><div class="what">Şu an elde ne var. <b>Kademe</b>: piramitte kaçıncı ekleme yapıldı (1 = ilk alım). <b>Ort. alış</b>: kademeler dahil ortalama maliyet. <b>Stop</b>: fiyat buraya inerse bot satar; fiyat yükseldikçe bu sayı da yükselir, asla düşmez. <b>En yüksek</b>: pozisyon açıldığından beri görülen tepe. <b>K/Z</b>: şu an satsa ne olurdu.</div></div>
+    <div class="row"><div class="name">Sinyal durumu<small>her coin bir satır</small></div><div class="what">Botun her coin için son kapanan mumda gördüğü tablo. Alım için üç tik gerekir: <b>Trend ↑</b> (fiyat 200 mumluk ortalamanın üstünde), <b>Hızlı&gt;Yavaş</b> (kısa ortalama uzun ortalamanın üstünde), <b>RSI uygun</b> (40-80 arası, ne aşırı satılmış ne aşırı şişmiş). Üçü de tik ve elde pozisyon yoksa bot alır. "Şimdi alsa stop" o coin için stop'un nereye konacağını gösterir.</div></div>
+    <div class="row"><div class="name">Kapanan işlemler<small>tablo</small></div><div class="what">Bitmiş her alım-satış: ne zaman ve kaça alındı, ne ödendi, ne zaman ve kaça satıldı, ne alındı, net sonuç. <b>Sebep</b> sütunu neden satıldığını söyler: STOP (iz süren stop vuruldu), SIGNAL (trend döndü), RESET (elle sıfırlama).</div></div>
+    <div class="row"><div class="name">Son emirler<small>tablo</small></div><div class="what">Borsaya gerçekten giden emirler, Binance emir numarasıyla. Piramit eklemeleri burada "PIRAMIT kademe 2" notuyla görünür. Bir şeyin gerçekten gerçekleştiğinden şüphe ederseniz bakılacak yer.</div></div>
+    <div class="row"><div class="name">Log<small>son 40 satır</small></div><div class="what">Botun kendi konuşması. "mum kapandı ... HOLD" satırları normaldir: baktı, alım şartı yok, bekliyor. "HATA" veya "BOT DURDU" görürseniz bana yazın.</div></div>
+  </div>
+</section>
+
+<section id="senaryo">
+  <h2><small>Bölüm 5</small>Panel: Senaryo sekmesi</h2>
+  <p>"Geçmişte şu tarihte, şu parayla, şu dağılımla başlasaydım ne olurdu?" sorusunu cevaplar. Bugün çalışan aynı kurallar geçmiş fiyatlara uygulanır, komisyon ve kayma düşülür. Botu etkilemez, sadece hesap yapar.</p>
+  <h3>Girdiler</h3>
+  <ul>
+    <li><b>Başlangıç tarihi</b>: simülasyon o gün başlar. Veri Ocak 2024'e kadar gider.</li>
+    <li><b>Sermaye</b>: kaç USDT ile başlansın.</li>
+    <li><b>Büyük coin payı</b>: dağılım. 100 yazarsanız sadece BTC ve ETH.</li>
+    <li><b>Coinler</b>: boş bırakın, hepsini alır.</li>
+  </ul>
+  <h3>Çıktılar</h3>
+  <ul>
+    <li><b>Bitiş sermayesi ve bot getirisi</b>: simülasyonun sonu. Altında <b>al-tut</b>: aynı parayı ilk gün alıp hiç satmasaydınız ne olurdu. Botun karşılaştırma ölçütü budur.</li>
+    <li><b>En büyük düşüş</b>: yol boyunca zirveden en kötü geri çekilme. Gerçek parada mideniz buna dayanmalı.</li>
+    <li><b>Kazanma oranı</b> düşük olabilir, %30-40 normaldir. Trend takibinde çok küçük kayıp, az sayıda büyük kazanç olur. <b>Kâr faktörü</b> (toplam kazanç ÷ toplam kayıp) 1,5 üstü iyidir.</li>
+    <li><b>Sharpe</b>: getirinin dalgalanmaya oranı. 1 üstü iyi, 2 üstü çok iyi.</li>
+    <li><b>Grafik</b>: <span class="legend" style="background:var(--accent)"></span>mavi bot, <span class="legend" style="background:var(--orange)"></span>turuncu al-tut. Turuncu çökerken mavinin düz kalması botun asıl işi. Turuncu dikine çıkarken mavinin geride kalması bilinen zayıf noktası.</li>
+    <li><b>Tüm işlemler</b>: simülasyonun yaptığı her alım-satış tek tek.</li>
+  </ul>
+  <div class="callout warn"><b>Geçmiş sonuç gelecek sözü değildir.</b> Kurallar aynı geçmiş veriye bakılarak seçildi; gelecekte piyasa farklı davranırsa rakamlar tutmaz. Testnet aşaması tam olarak bunu ölçmek için var.</div>
+</section>
+
+<section id="takip">
+  <h2><small>Bölüm 6</small>Her gün neye bakmalıyım</h2>
+  <p>İki dakikalık kontrol yeter. Botu izlemek gerekmiyor, olması gerekeni doğrulamak yetiyor.</p>
+  <ul class="check">
+    <li><b>Bot penceresi açık mı?</b> Siyah pencerede son satırın saati yakın olmalı. Kapanmışsa <code>run_testnet.bat</code>.</li>
+    <li><b>Telegram'da "Yeni gün" mesajı geldi mi?</b> Her gün ilk mum kapanışında gelir. Gelmediyse bot ya da internet durmuş.</li>
+    <li><b>Panelde toplam sermaye</b> ve yüzde değişim. Günlük %1-2 oynama normal.</li>
+    <li><b>Açık pozisyonlarda stop</b> fiyatın altında ve yükselen fiyatla yükseliyor mu.</li>
+    <li><b>Log'da HATA var mı.</b> Tek seferlik ağ hatası önemsiz; art arda 5 hata botu durdurur.</li>
+  </ul>
+  <h3>Haftada bir</h3>
+  <ul>
+    <li>Kapanan işlemleri okuyun: sebepler ağırlıklı STOP mu, SIGNAL mı; kayıplar küçük, kazançlar büyük mü.</li>
+    <li>Senaryo sekmesinde aynı dönemi çalıştırıp testnet sonucuyla kabaca karşılaştırın. Büyük sapma varsa bana yazın.</li>
+  </ul>
+  <h3>Hemen bana yazmanız gereken durumlar</h3>
+  <ul>
+    <li class="bad">Telegram'da "BOT DURDU" mesajı.</li>
+    <li class="bad">Aynı coin için iki açık pozisyon ya da panelde negatif nakit.</li>
+    <li class="warn">Bir günde üçten fazla "HATA" mesajı.</li>
+  </ul>
+</section>
+
+<section id="telegram">
+  <h2><small>Bölüm 7</small>Telegram mesajları</h2>
+  <div class="tbl"><table>
+    <tr><th>Mesaj</th><th>Anlamı</th><th>Yapılacak</th></tr>
+    <tr><td class="k">Bot basladi</td><td>Bot açıldı ya da yeniden başladı. Sermaye ve açık pozisyon sayısı yazar.</td><td>Sık geliyorsa bot sürekli çöküp açılıyor demektir, bana yazın.</td></tr>
+    <tr><td class="k">ALIM ...</td><td>Coin alındı. Miktar, fiyat, tutar ve stop seviyesi yazar.</td><td>Yok.</td></tr>
+    <tr><td class="k">KADEME ...</td><td>Trend lehimize gitti, aynı coine ekleme yapıldı. Kaçıncı kademe ve yeni ortalama maliyet yazar.</td><td>Yok.</td></tr>
+    <tr><td class="k">SATIS ... STOP</td><td>Fiyat iz süren stop'a değdi, satıldı. Kâr ya da zarar rakamı yazar.</td><td>Yok. Zararla kapanan stop'lar planın parçası.</td></tr>
+    <tr><td class="k">SATIS ... SIGNAL</td><td>Trend döndüğü için satıldı. Küçük coinlerde olur, büyüklerde bu çıkış kapalı.</td><td>Yok.</td></tr>
+    <tr><td class="k">Yeni gun. Sermaye: ...</td><td>Günlük özet.</td><td>Sermayeyi bir önceki günle kıyaslayın.</td></tr>
+    <tr><td class="k">Dagilim guncellendi</td><td>Paneldeki kaydırıcıyı kaydettiniz, bot aldı.</td><td>Siz değiştirmediyseniz bana yazın.</td></tr>
+    <tr><td class="k">HATA: ...</td><td>Bir tur başarısız oldu. Genelde ağ ya da borsa kaynaklı.</td><td>Tek sefer: önemsiz. Art arda: bana yazın.</td></tr>
+    <tr><td class="k">BOT DURDU: ...</td><td>Zirveden %30 düşüş ya da 5 ardışık hata. Bot yeni işlem açmaz, pencere kapanır ve bat dosyası tekrar açar, ama bot tekrar durur.</td><td>Bana yazın. Açık pozisyonlar korunur, satılmaz.</td></tr>
+  </table></div>
+</section>
+
+<section id="sss">
+  <h2><small>Bölüm 8</small>Sık sorulanlar</h2>
+  <dl>
+    <dt>Bot günlerdir alım yapmıyor, bozuk mu?</dt><dd>Hayır. Sinyal durumu tablosunda üç tikten biri eksikse bot bekler. Trend takibi ayda birkaç işlem yapar; ayı piyasasında haftalarca nakitte oturur, bu tam olarak istenen davranış.</dd>
+    <dt>Ayar dosyasını değiştirdim, ne yapmalıyım?</dt><dd>Hem botu hem paneli kapatıp yeniden açın. İkisi de ayarları açılışta bir kez okur.</dd>
+    <dt>Bilgisayarı kapatabilir miyim?</dt><dd>Kapatınca bot durur, açık pozisyonlar borsada kalır ama stop takibi yapılmaz. Kısa süreli kapatmalar sorun değil; açınca bot pozisyonlarını hatırlar ve stop'a değmişse ilk turda satar. Uyku modu da aynı etkiyi yapar, güç ayarından uykuyu kapatın.</dd>
+    <dt>Panel "Hata" yazıyor.</dt><dd>Genelde panel süreci kapanmıştır ya da internet yoktur. <code>run_dashboard.bat</code> ile tekrar açın.</dd>
+    <dt>Her şeyi sıfırdan başlatmak istiyorum.</dt><dd>Önce botu kapatın, sonra terminalde <code>.venv\Scripts\python.exe -m bot.reset --mode testnet</code>. Açık pozisyonları satar, geçmişi siler. Dağılım ayarı korunur.</dd>
+    <dt>Gerçek paraya ne zaman geçeriz?</dt><dd>En az 2-3 hafta testnet, ortada belirgin bir hata olmadan. Sonra sonuçları senaryo ile kıyaslayıp karar vereceğiz. Gerçek anahtar sadece alım-satım yetkili olacak, para çekme kapalı.</dd>
+  </dl>
+</section>
+
+<section id="sozluk">
+  <h2><small>Bölüm 9</small>Sözlük</h2>
+  <dl>
+    <dt>Mum (4 saatlik)</dt><dd>4 saatlik zaman diliminin açılış, en yüksek, en düşük ve kapanış fiyatı. Bot kararlarını mum kapanışında verir; günde 6 karar anı vardır: 03:00, 07:00, 11:00, 15:00, 19:00, 23:00 Türkiye saati.</dd>
+    <dt>EMA (üstel hareketli ortalama)</dt><dd>Son N mumun ağırlıklı ortalama fiyatı, yakın mumlar daha ağır. EMA10 hızlı, EMA50 yavaş, EMA200 uzun vadeli trend çizgisi.</dd>
+    <dt>RSI</dt><dd>0-100 arası hız göstergesi. 30 altı aşırı satılmış, 70-80 üstü aşırı şişmiş sayılır. Bot 40-80 aralığında alır.</dd>
+    <dt>ATR</dt><dd>Son 14 mumda fiyatın ortalama ne kadar oynadığı. Stop mesafesi bununla ölçülür: oynak coinde geniş, sakin coinde dar stop.</dd>
+    <dt>Stop (zarar durdur)</dt><dd>Fiyat bu seviyeye inerse bot satar. Alımda 5 ATR altına konur.</dd>
+    <dt>İz süren stop</dt><dd>Fiyat yeni tepe yaptıkça stop da yukarı çekilir, hep tepenin 5 ATR altında durur. Asla aşağı inmez. Kâr böyle kilitlenir.</dd>
+    <dt>Kademe (piramit)</dt><dd>Fiyat lehimize 0,5 ATR gidince aynı coine ekleme. En fazla 4 kademe. Güçlü trendde pozisyon büyür, zayıf trendde küçük kalır.</dd>
+    <dt>Al-tut</dt><dd>İlk gün al, hiç satma. Botun karşılaştırma ölçütü. Yükselişte al-tut'u yenmek zordur, düşüşte kolaydır.</dd>
+    <dt>En büyük düşüş (drawdown)</dt><dd>Zirveden en kötü geri çekilme yüzdesi. "Bu strateji bana en fazla ne kadar kaybettirdi" sorusunun cevabı.</dd>
+    <dt>Kâr faktörü</dt><dd>Kazanan işlemlerin toplamı ÷ kaybeden işlemlerin toplamı. 1 başabaş, 2 çok iyi.</dd>
+    <dt>Testnet</dt><dd>Binance'in sahte parayla çalışan deneme borsası. Emirler gerçek, para değil.</dd>
+  </dl>
+</section>
+
+</main>
+</div>
