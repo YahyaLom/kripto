@@ -23,6 +23,9 @@ services:
     build: .
     restart: unless-stopped
     command: python -m bot.dashboard
+    # Traefik'in hangi porta gidecegini bilmesi icin port acikca bildirilir
+    expose:
+      - "8080"
     environment:
       - SERVICE_FQDN_PANEL_8080
       - TZ=UTC
