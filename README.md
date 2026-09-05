@@ -32,19 +32,38 @@ Senaryo: "2025 Haziran'da 1000 USDT ile baslasaydim ne olurdu, hangi islemleri y
 python -m bot.main --mode backtest --from 2025-06-01 --capital 1000 --trades
 ```
 
+Sonuclari dosyaya kaydetmek (bot islemleri + al-tut, kiyaslama icin) -> `reports/<tarih>_<sermaye>usd_buyuk<pay>/`:
+
+```
+python -m bot.save_test --from 2026-01-01 --capital 500 --alloc 100
+```
+
+Cikan dosyalar: `ozet.txt` (bot vs al-tut, aylik, islem listesi), `bot_islemler.csv`, `al_tut.csv`, `sermaye_gunluk.csv` (gun gun bot / al-tut / BTC / ETH), `ozet.json`.
+
 ## Karar mekanizmasi (2026-09-04 guncellemesi)
 
 - **Giris (entry_mode: state):** EMA10 > EMA50, fiyat > EMA200 ve RSI 40-80 oldugu surece girilir. Kesisim beklenmez;
   stop yedikten sonra trend suruyorsa 6 mum (1 gun) sonra yeniden girer.
-- **Piramit (Turtle):** fiyat son kademeden 0.5 ATR yukari gidince yeni kademe eklenir, en fazla 4 kademe (buyuk coinler).
+- **Piramit (Turtle):** fiyat son kademeden 0.2 ATR yukari gidince yeni kademe eklenir, en fazla 6 kademe (buyuk coinler).
+  2026-09-04: 4x0.5'ten 6x0.2'ye gecildi; Kasim 2024 gibi ralilerde para daha hizli pozisyona giriyor (bkz. `reports/piramit_ince_ayar`).
   Her kademe butcenin %1'i risk ile boyutlanir. Kucuk coinlerde piramit kapali.
 - **Cikis:** SADECE iz suren stop: stop = zirve - 5 x ATR, asla asagi inmez. Kar-al yok, EMA kesisim cikisi yok
   (buyuk coinlerde). Boylece dik yukselislerde geri cekilmelerde satip pahaliya geri almaz.
 - **Hesap freni:** zirveden %30 dususte bot durur. 2024-26 testinde en fazla %24 dustu.
 
-Ocak 2024 - Eylul 2026, 1000 USDT, %100 buyuk coin: +139% (al-tut +50%), dusus %24, 111 islem.
+Ocak 2024 - Eylul 2026, 1000 USDT, %100 buyuk coin: +188% (al-tut +48%), dusus %26, 101 islem (6x0.2 piramit; eski 4x0.5: +139%).
 Daha az risk: `pyramid_max_units: 2`, `atr_stop_mult: 4.0` -> +78%, dusus %20. Daha cok: `risk_per_trade: 0.015` -> +183%, dusus %29.
 Test edilen ama secilmeyen: kar kilitleme (pct_trail), Donchian kirilimi, EMA cikisi, gunluk mum.
+
+**Kar koruma eklentileri (2026-09-04):** iz suren stop'un ustune calisan 4 mekanizma eklendi ve 4 tarih penceresinde
+(2024, 2025, 2025-07, 2026) kiyaslandi (`python -m bot.exit_lab`, sonuclar `reports/cikis_mekanizmalari*/`):
+basabas kilidi (`breakeven_atr`), kar buyudukce daralan stop (`trail_tiers`), kismi kar alma (`partial_tp_atr`),
+yuzde kilidi (`lock_activate_pct`/`lock_trail_pct`). Sonuc: erken kilitler kazanan buyuk islemleri erken kapatip getiriyi
+dusurdu (basabas 1 ATR +80%, kilit 15/5 +90%, kademe +56%, kismi +35%; mevcut +137%). Sadece genis yuzde kilidi (%30 sonra %10)
+her pencerede esit veya biraz iyi -> acik. Digerleri `settings.yaml` icinde null (kapali) ama hazir.
+
+**Senaryo kaydi:** `python -m bot.save_test --from 2026-01-01 --capital 500 --alloc 100` -> `reports/` altina bot islemleri,
+al-tut, gunluk sermaye ve ozet dosyalari.
 
 ## Bot kasasi (sermaye siniri)
 

@@ -1,0 +1,56 @@
+====================================================================================================
+CIKIS MEKANIZMASI KIYASI  |  1000 USDT  |  buyuk %100  |  pencereler: 2024-01-01, 2025-01-01, 2025-07-01, 2026-01-01
+====================================================================================================
+Varyant                                    2024-01           2025-01           2025-07           2026-01  ort_skor
+(getiri% / dusus%)              
+F 6 kademe x 0.25 ATR               +171.4 /  26.3     +86.2 /  19.7     +61.6 /  19.7     +11.7 /  15.4     67.35
+O risk %1.5 + adim 0.25 + bekleme 12    +183.7 /  28.0     +41.6 /  20.7     +58.1 /  20.7     +10.5 /  16.1     58.78
+D kademe adimi 0.25 ATR             +144.0 /  22.8     +60.3 /  19.8     +58.3 /  19.8     +10.6 /  16.2     56.35
+B risk %1.5                         +168.9 /  29.4     +68.2 /  20.9     +35.6 /  20.9     +10.4 /  16.4     56.35
+E 6 kademe x 0.5 ATR                +149.1 /  27.4     +77.6 /  22.8     +41.2 /  22.8      +9.4 /  17.1     55.47
+N risk %1.5 + bekleme 12            +179.1 /  26.9     +47.9 /  22.7     +32.3 /  22.7      +8.4 /  18.0     53.40
+A mevcut (risk %1, 4 kademe x0.5ATR)    +139.8 /  24.3     +68.2 /  20.9     +35.6 /  20.9     +10.4 /  16.4     51.84
+K bekleme 2 mum                     +128.0 /  23.3     +62.9 /  23.3     +31.5 /  23.3      +9.9 /  16.7     47.24
+J bekleme 0 mum                     +120.1 /  24.3     +58.3 /  23.3     +31.1 /  23.3     +12.4 /  16.3     44.97
+L bekleme 12 mum                    +113.7 /  23.4     +47.9 /  22.7     +32.3 /  22.7      +8.4 /  18.0     41.15
+M bekleme 18 mum                    +100.5 /  25.6     +40.1 /  25.6     +24.6 /  25.6      +4.1 /  20.6     33.76
+I sabit pay %25 x 2 kademe           +80.0 /  30.2     +27.7 /  15.8     +25.7 /  15.8     +14.4 /  13.9     30.05
+G risk %1.5 + adim 0.25               +9.5 /  30.7     +60.3 /  19.8     +58.3 /  19.8     +10.6 /  16.2     28.86
+C risk %2                             +3.9 /  31.2     +68.2 /  20.9     +35.6 /  20.9     +10.4 /  16.4     24.47
+H sabit pay %50, piramit yok         +61.5 /  30.4     +16.9 /   9.1     +17.7 /   9.1      +9.5 /   7.4     21.95
+al-tut                                       +48.3             -20.9             -13.4             -13.4
+----------------------------------------------------------------------------------------------------
+                                      ort_getiri  min_getiri  ort_dusus  max_dusus  ort_skor  pozitif_pencere
+varyant                                                                                                      
+F 6 kademe x 0.25 ATR                      82.72       11.71      20.24      26.26     67.35                4
+O risk %1.5 + adim 0.25 + bekleme 12       73.46       10.46      21.39      27.96     58.78                4
+D kademe adimi 0.25 ATR                    68.31       10.60      19.67      22.81     56.35                4
+B risk %1.5                                70.80       10.43      21.90      29.43     56.35                4
+E 6 kademe x 0.5 ATR                       69.36        9.44      22.55      27.41     55.47                4
+N risk %1.5 + bekleme 12                   66.93        8.35      22.58      26.91     53.40                4
+A mevcut (risk %1, 4 kademe x0.5ATR)       63.53       10.43      20.63      24.31     51.84                4
+K bekleme 2 mum                            58.09        9.91      21.63      23.26     47.24                4
+J bekleme 0 mum                            55.49       12.44      21.77      24.27     44.97                4
+L bekleme 12 mum                           50.57        8.35      21.71      23.40     41.15                4
+M bekleme 18 mum                           42.35        4.13      24.33      25.57     33.76                4
+I sabit pay %25 x 2 kademe                 36.96       14.41      18.93      30.22     30.05                4
+G risk %1.5 + adim 0.25                    34.70        9.55      21.66      30.73     28.86                4
+C risk %2                                  29.55        3.93      22.34      31.16     24.47                4
+H sabit pay %50, piramit yok               26.42        9.54      13.99      30.36     21.95                4
+----------------------------------------------------------------------------------------------------
+Varyant parametreleri:
+  A mevcut (risk %1, 4 kademe x0.5ATR) {}
+  B risk %1.5                      {"_risk": {"risk_per_trade": 0.015}}
+  C risk %2                        {"_risk": {"risk_per_trade": 0.02}}
+  D kademe adimi 0.25 ATR          {"pyramid_step_atr": 0.25}
+  E 6 kademe x 0.5 ATR             {"pyramid_max_units": 6}
+  F 6 kademe x 0.25 ATR            {"pyramid_max_units": 6, "pyramid_step_atr": 0.25}
+  G risk %1.5 + adim 0.25          {"pyramid_step_atr": 0.25, "_risk": {"risk_per_trade": 0.015}}
+  H sabit pay %50, piramit yok     {"pyramid_max_units": 1, "_risk": {"sizing_mode": "fraction", "fraction_of_budget": 0.5}}
+  I sabit pay %25 x 2 kademe       {"pyramid_max_units": 2, "_risk": {"sizing_mode": "fraction", "fraction_of_budget": 0.25}}
+  J bekleme 0 mum                  {"reentry_cooldown_bars": 0}
+  K bekleme 2 mum                  {"reentry_cooldown_bars": 2}
+  L bekleme 12 mum                 {"reentry_cooldown_bars": 12}
+  M bekleme 18 mum                 {"reentry_cooldown_bars": 18}
+  N risk %1.5 + bekleme 12         {"reentry_cooldown_bars": 12, "_risk": {"risk_per_trade": 0.015}}
+  O risk %1.5 + adim 0.25 + bekleme 12 {"pyramid_step_atr": 0.25, "reentry_cooldown_bars": 12, "_risk": {"risk_per_trade": 0.015}}

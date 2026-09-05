@@ -65,7 +65,8 @@ class Portfolio:
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
         # eski veritabanlarina piramit kolonlarini ekle
-        for col, typ in (("units", "INTEGER NOT NULL DEFAULT 1"), ("last_add_price", "REAL NOT NULL DEFAULT 0")):
+        for col, typ in (("units", "INTEGER NOT NULL DEFAULT 1"), ("last_add_price", "REAL NOT NULL DEFAULT 0"),
+                         ("entry_atr", "REAL NOT NULL DEFAULT 0"), ("partial_done", "INTEGER NOT NULL DEFAULT 0"), ("realized", "REAL NOT NULL DEFAULT 0")):
             try:
                 self.conn.execute(f"ALTER TABLE positions ADD COLUMN {col} {typ}")
                 self.conn.commit()
@@ -111,14 +112,15 @@ class Portfolio:
                 take_profit=r["take_profit"], highest=r["highest"], entry_fee=r["entry_fee"],
                 opened_at=datetime.fromisoformat(r["opened_at"]), id=r["id"],
                 units=int(r["units"] or 1), last_add_price=float(r["last_add_price"] or 0.0),
+                entry_atr=float(r["entry_atr"] or 0.0), partial_done=int(r["partial_done"] or 0), realized=float(r["realized"] or 0.0),
             )
             for r in rows
         ]
 
     def add_position(self, pos: Position) -> int:
         cur = self.conn.execute(
-            "INSERT INTO positions(mode,symbol,qty,entry_price,stop,take_profit,highest,entry_fee,opened_at) VALUES(?,?,?,?,?,?,?,?,?)",
-            (self.mode, pos.symbol, pos.qty, pos.entry_price, pos.stop, pos.take_profit, pos.highest, pos.entry_fee, pos.opened_at.isoformat()),
+            "INSERT INTO positions(mode,symbol,qty,entry_price,stop,take_profit,highest,entry_fee,opened_at,entry_atr) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (self.mode, pos.symbol, pos.qty, pos.entry_price, pos.stop, pos.take_profit, pos.highest, pos.entry_fee, pos.opened_at.isoformat(), pos.entry_atr),
         )
         self.conn.commit()
         pos.id = cur.lastrowid
@@ -129,10 +131,10 @@ class Portfolio:
         self.conn.commit()
 
     def update_position(self, pos: Position) -> None:
-        """Piramit kademesi sonrasi miktar / ortalama giris / komisyon / kademe bilgisini yazar."""
+        """Piramit kademesi veya kismi satis sonrasi miktar / ortalama giris / komisyon / kademe / kismi bilgisini yazar."""
         self.conn.execute(
-            "UPDATE positions SET qty=?, entry_price=?, entry_fee=?, units=?, last_add_price=?, stop=?, highest=? WHERE id=?",
-            (pos.qty, pos.entry_price, pos.entry_fee, pos.units, pos.last_add_price, pos.stop, pos.highest, pos.id),
+            "UPDATE positions SET qty=?, entry_price=?, entry_fee=?, units=?, last_add_price=?, stop=?, highest=?, partial_done=?, realized=? WHERE id=?",
+            (pos.qty, pos.entry_price, pos.entry_fee, pos.units, pos.last_add_price, pos.stop, pos.highest, pos.partial_done, pos.realized, pos.id),
         )
         self.conn.commit()
 

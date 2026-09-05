@@ -1,0 +1,65 @@
+====================================================================================================
+CIKIS MEKANIZMASI KIYASI  |  500 USDT  |  buyuk %100  |  pencereler: 2024-01-01, 2025-01-01, 2025-07-01, 2026-01-01
+====================================================================================================
+Varyant                                    2024-01           2025-01           2025-07           2026-01  ort_skor
+(getiri% / dusus%)              
+A mevcut (5xATR iz)                 +136.4 /  24.3     +64.9 /  20.9     +35.3 /  20.9     +10.2 /  16.4     50.36
+N kilit %15/%5 (ATR ustune)          +90.3 /  24.1     +50.5 /  20.5     +35.9 /  20.5     +10.3 /  16.4     38.34
+C basabas 1.5 ATR                    +95.0 /  27.6     +46.1 /  25.7     +47.5 /  25.7      +3.4 /  20.7     37.94
+L kismi %33 @4 ATR + BE              +80.3 /  23.6     +43.0 /  18.1     +19.1 /  18.1      +6.4 /  16.5     30.76
+B basabas 1 ATR                      +80.5 /  26.0     +31.7 /  25.6     +27.9 /  25.6      +7.4 /  15.9     29.45
+D basabas 2 ATR                      +69.7 /  28.7     +39.7 /  27.9     +25.9 /  27.9      +1.3 /  22.0     26.64
+G kademe [4->3, 8->2]                +62.9 /  20.9     +23.0 /  14.5     +18.9 /  14.9      +5.1 /  11.0     23.28
+O kilit %10/%4 (ATR ustune)          +52.4 /  24.1     +22.8 /  20.1     +16.2 /  20.1      +6.2 /  16.3     20.02
+E kademe [3->3, 6->2]                +55.7 /  17.9     +17.4 /  17.0     +13.0 /  16.4      +5.1 /  13.8     19.42
+J kismi %50 @3 ATR + BE              +34.6 /  20.6     +18.5 /  14.0     +13.6 /  14.0      +7.7 /  12.8     15.93
+Q basabas 1 + kilit %15/%5           +29.4 /  28.2     +15.4 /  24.9     +19.5 /  24.9      +7.2 /  15.9     14.26
+I basabas 1.5 + kademe G             +34.0 /  27.6     +21.8 /  26.2     +14.0 /  26.2      -7.9 /  22.1     12.13
+F kademe [2->3, 4->2]                +32.9 /  20.5     +11.4 /  20.5      +8.6 /  20.5      +1.5 /  15.0     11.30
+H basabas 1 + kademe E               +27.3 /  25.3      +9.8 /  23.0     +13.9 /  23.0      +3.9 /  13.1     11.13
+M kismi J + kademe E                 +20.6 /  18.4      +2.1 /  14.2      +8.5 /  11.9      +5.4 /  11.9      7.91
+K kismi %50 @2 ATR + BE              +20.5 /  19.9      +4.0 /  14.7      +7.6 /  14.7      +2.8 /  14.3      7.42
+P kilit %8/%3 + basabas 1             +4.6 /  28.0      +2.2 /  22.9      +7.7 /  22.9      +1.0 /  15.3      3.14
+R sadece pct_trail 15/5 (eski)        +7.9 /  30.8     -23.3 /  32.4     +17.1 /  29.4      +6.7 /  21.5      1.79
+al-tut                                       +47.7             -21.1             -13.6             -13.6
+----------------------------------------------------------------------------------------------------
+                                ort_getiri  min_getiri  ort_dusus  max_dusus  ort_skor  pozitif_pencere
+varyant                                                                                                
+A mevcut (5xATR iz)                  61.71       10.19      20.63      24.31     50.36                4
+N kilit %15/%5 (ATR ustune)          46.76       10.25      20.38      24.13     38.34                4
+C basabas 1.5 ATR                    48.01        3.44      24.95      27.60     37.94                4
+L kismi %33 @4 ATR + BE              37.20        6.35      19.09      23.59     30.76                4
+B basabas 1 ATR                      36.90        7.42      23.29      26.01     29.45                4
+D basabas 2 ATR                      34.16        1.32      26.64      28.68     26.64                4
+G kademe [4->3, 8->2]                27.48        5.14      15.35      20.94     23.28                4
+O kilit %10/%4 (ATR ustune)          24.41        6.20      20.13      24.09     20.02                4
+E kademe [3->3, 6->2]                22.78        5.06      16.26      17.91     19.42                4
+J kismi %50 @3 ATR + BE              18.61        7.69      15.32      20.56     15.93                4
+Q basabas 1 + kilit %15/%5           17.87        7.18      23.48      28.21     14.26                4
+I basabas 1.5 + kademe G             15.47       -7.90      25.52      27.64     12.13                3
+F kademe [2->3, 4->2]                13.59        1.46      19.12      20.49     11.30                4
+H basabas 1 + kademe E               13.73        3.93      21.11      25.29     11.13                4
+M kismi J + kademe E                  9.15        2.07      14.09      18.45      7.91                4
+K kismi %50 @2 ATR + BE               8.73        2.80      15.91      19.88      7.42                4
+P kilit %8/%3 + basabas 1             3.88        1.05      22.28      27.97      3.14                4
+R sadece pct_trail 15/5 (eski)        2.10      -23.28      28.53      32.36      1.79                3
+----------------------------------------------------------------------------------------------------
+Varyant parametreleri:
+  A mevcut (5xATR iz)              {}
+  B basabas 1 ATR                  {"breakeven_atr": 1.0}
+  C basabas 1.5 ATR                {"breakeven_atr": 1.5}
+  D basabas 2 ATR                  {"breakeven_atr": 2.0}
+  E kademe [3->3, 6->2]            {"trail_tiers": [[3, 3.0], [6, 2.0]]}
+  F kademe [2->3, 4->2]            {"trail_tiers": [[2, 3.0], [4, 2.0]]}
+  G kademe [4->3, 8->2]            {"trail_tiers": [[4, 3.0], [8, 2.0]]}
+  H basabas 1 + kademe E           {"breakeven_atr": 1.0, "trail_tiers": [[3, 3.0], [6, 2.0]]}
+  I basabas 1.5 + kademe G         {"breakeven_atr": 1.5, "trail_tiers": [[4, 3.0], [8, 2.0]]}
+  J kismi %50 @3 ATR + BE          {"partial_tp_atr": 3.0, "partial_tp_frac": 0.5}
+  K kismi %50 @2 ATR + BE          {"partial_tp_atr": 2.0, "partial_tp_frac": 0.5}
+  L kismi %33 @4 ATR + BE          {"partial_tp_atr": 4.0, "partial_tp_frac": 0.33}
+  M kismi J + kademe E             {"partial_tp_atr": 3.0, "partial_tp_frac": 0.5, "trail_tiers": [[3, 3.0], [6, 2.0]]}
+  N kilit %15/%5 (ATR ustune)      {"lock_activate_pct": 0.15, "lock_trail_pct": 0.05}
+  O kilit %10/%4 (ATR ustune)      {"lock_activate_pct": 0.1, "lock_trail_pct": 0.04}
+  P kilit %8/%3 + basabas 1        {"lock_activate_pct": 0.08, "lock_trail_pct": 0.03, "breakeven_atr": 1.0}
+  Q basabas 1 + kilit %15/%5       {"breakeven_atr": 1.0, "lock_activate_pct": 0.15, "lock_trail_pct": 0.05}
+  R sadece pct_trail 15/5 (eski)   {"exit_mode": "pct_trail", "trail_activate_pct": 0.15, "trail_pct": 0.05}

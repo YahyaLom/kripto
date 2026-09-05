@@ -1,0 +1,68 @@
+{
+  "baslangic_tarihi": "2026-01-01",
+  "bitis_tarihi": "2026-09-04 16:00",
+  "sermaye": 500.0,
+  "dagilim": {
+    "major": 1.0,
+    "alt": 0.0
+  },
+  "coinler": [
+    "BTC/USDT",
+    "ETH/USDT"
+  ],
+  "bot": {
+    "bitis": 552.08,
+    "getiri_pct": 10.42,
+    "max_dusus_pct": 16.43,
+    "islem": 31,
+    "kazanma_pct": 22.6,
+    "kar_faktoru": 1.57
+  },
+  "al_tut": {
+    "bitis": 432.68,
+    "getiri_pct": -13.46,
+    "max_dusus_pct": 46.82
+  },
+  "fark_usd": 119.4,
+  "strateji": {
+    "ema_fast": 10,
+    "ema_slow": 50,
+    "ema_trend": 200,
+    "rsi_period": 14,
+    "rsi_min": 40,
+    "rsi_max": 80,
+    "atr_period": 14,
+    "atr_stop_mult": 5.0,
+    "atr_tp_mult": null,
+    "trailing": true,
+    "entry_mode": "state",
+    "reentry_cooldown_bars": 6,
+    "donchian_entry": 55,
+    "donchian_exit": 20,
+    "exit_mode": "atr_trail",
+    "trail_activate_pct": 0.15,
+    "trail_pct": 0.05,
+    "signal_exit": false,
+    "breakeven_atr": null,
+    "breakeven_buffer": 0.003,
+    "trail_tiers": null,
+    "lock_activate_pct": 0.3,
+    "lock_trail_pct": 0.1,
+    "partial_tp_atr": null,
+    "partial_tp_frac": 0.5,
+    "partial_move_be": true,
+    "pyramid_max_units": 4,
+    "pyramid_step_atr": 0.5
+  },
+  "risk": {
+    "risk_per_trade": 0.01,
+    "max_open_positions": 5,
+    "max_pair_allocation": 0.5,
+    "sizing_mode": "risk",
+    "fraction_of_budget": 0.4,
+    "daily_loss_limit": 0.03,
+    "max_drawdown_limit": 0.3,
+    "max_consecutive_errors": 5
+  },
+  "olusturma": "2026-09-04 23:06"
+}

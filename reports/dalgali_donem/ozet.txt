@@ -1,0 +1,50 @@
+====================================================================================================
+CIKIS MEKANIZMASI KIYASI  |  1000 USDT  |  buyuk %100  |  pencereler: 2024-01-01, 2025-01-01, 2025-07-01, 2026-01-01
+====================================================================================================
+Varyant                                    2024-01           2025-01           2025-07           2026-01  ort_skor
+(getiri% / dusus%)              
+A mevcut (6x0.2)                    +188.1 /  26.2     +93.8 /  19.2     +64.4 /  19.3     +12.8 /  15.0     73.23
+E zirve kirilimi 30 mum             +186.9 /  23.8     +97.9 /  23.8     +57.7 /  23.8      +6.4 /  19.4     70.49
+G zirve kirilimi 120 mum            +140.7 /  23.7     +77.5 /  23.7     +49.0 /  23.7      +6.5 /  19.1     55.35
+H zarar sonrasi yarim (60 mum)      +125.6 /  21.1     +43.7 /  18.5     +64.4 /  18.1     +12.1 /  14.0     51.43
+I zarar sonrasi yarim (120 mum)     +118.0 /  22.5     +43.4 /  18.9     +63.6 /  18.5     +11.6 /  14.4     49.16
+B nefes payi %8                      +94.5 /  26.4     +38.1 /  25.8     +38.8 /  25.8     +25.8 /  17.4     39.48
+M nefes %8 + zirve 30 + yarim 60     +87.8 /  23.5     +40.9 /  22.1     +33.5 /  22.1     +17.8 /  15.6     36.88
+L zirve 60 + yarim 60               +102.5 /  23.9     +41.6 /  23.9     +19.1 /  23.9     -13.9 /  18.4     29.98
+J nefes %10 + zirve 60               +69.6 /  29.8     +28.4 /  28.5     +25.2 /  28.5     +26.2 /  17.5     29.42
+K nefes %10 + yarim 60               +20.6 /  30.0     +52.3 /  27.3     +24.4 /  27.3     +24.6 /  16.6     24.29
+F zirve kirilimi 60 mum              +87.5 /  27.7     +34.6 /  27.7     +13.2 /  27.7     -16.6 /  21.0     23.05
+C nefes payi %10                      +3.8 /  30.1     -12.7 /  30.2     -11.6 /  30.0     +22.1 /  20.2      0.65
+D nefes payi %12                      -2.9 /  32.1     -18.0 /  32.9     -17.0 /  32.5     +16.4 /  19.7     -3.70
+al-tut                                       +48.3             -20.9             -13.4             -13.4
+----------------------------------------------------------------------------------------------------
+                                  ort_getiri  min_getiri  ort_dusus  max_dusus  ort_skor  pozitif_pencere
+varyant                                                                                                  
+A mevcut (6x0.2)                       89.81       12.84      19.93      26.25     73.23                4
+E zirve kirilimi 30 mum                87.20        6.36      22.70      23.80     70.49                4
+G zirve kirilimi 120 mum               68.42        6.53      22.57      23.73     55.35                4
+H zarar sonrasi yarim (60 mum)         61.44       12.10      17.93      21.06     51.43                4
+I zarar sonrasi yarim (120 mum)        59.16       11.55      18.60      22.52     49.16                4
+B nefes payi %8                        49.32       25.83      23.85      26.42     39.48                4
+M nefes %8 + zirve 30 + yarim 60       45.02       17.83      20.81      23.46     36.88                4
+L zirve 60 + yarim 60                  37.31      -13.93      22.53      23.90     29.98                3
+J nefes %10 + zirve 60                 37.36       25.21      26.06      29.76     29.42                4
+K nefes %10 + yarim 60                 30.47       20.60      25.34      30.03     24.29                4
+F zirve kirilimi 60 mum                29.67      -16.59      26.01      27.69     23.05                3
+C nefes payi %10                        0.39      -12.75      27.62      30.18      0.65                2
+D nefes payi %12                       -5.36      -17.95      29.32      32.89     -3.70                1
+----------------------------------------------------------------------------------------------------
+Varyant parametreleri:
+  A mevcut (6x0.2)                 {}
+  B nefes payi %8                  {"trail_min_pct": 0.08}
+  C nefes payi %10                 {"trail_min_pct": 0.1}
+  D nefes payi %12                 {"trail_min_pct": 0.12}
+  E zirve kirilimi 30 mum          {"reentry_above_peak_bars": 30}
+  F zirve kirilimi 60 mum          {"reentry_above_peak_bars": 60}
+  G zirve kirilimi 120 mum         {"reentry_above_peak_bars": 120}
+  H zarar sonrasi yarim (60 mum)   {"reentry_small_bars": 60, "reentry_size_factor": 0.5}
+  I zarar sonrasi yarim (120 mum)  {"reentry_small_bars": 120, "reentry_size_factor": 0.5}
+  J nefes %10 + zirve 60           {"trail_min_pct": 0.1, "reentry_above_peak_bars": 60}
+  K nefes %10 + yarim 60           {"trail_min_pct": 0.1, "reentry_small_bars": 60, "reentry_size_factor": 0.5}
+  L zirve 60 + yarim 60            {"reentry_above_peak_bars": 60, "reentry_small_bars": 60, "reentry_size_factor": 0.5}
+  M nefes %8 + zirve 30 + yarim 60 {"trail_min_pct": 0.08, "reentry_above_peak_bars": 30, "reentry_small_bars": 60, "reentry_size_factor": 0.5}

@@ -28,9 +28,43 @@ strategy:
   trail_activate_pct: 0.15   # sadece exit_mode=pct_trail icin (testte atr_trail'den kotu cikti)
   trail_pct: 0.05
   signal_exit: false     # true: EMA asagi kesisiminde de sat | false: SADECE iz suren stop ile cik (dik yukselislerde icerde kalir)
+  # --- kar koruma eklentileri (iz suren stop'un USTUNE calisir; hepsi opsiyonel, null = kapali) ---
+  # 2026-09-04 testi (4 pencere: 2024, 2025, 2025-07, 2026; bkz. reports/cikis_mekanizmalari): hepsi getiriyi dusurdu,
+  # cunku trend takibinin kari az sayida buyuk islemden gelir; erken kilit bu islemleri erken kapatiyor. Bu yuzden kapali.
+  breakeven_atr: null    # kar bu kadar ATR olunca stop girise cekilir (kazanan islem zarara donmez). Test: 1.0 -> +80% (mevcut +136%)
+  breakeven_buffer: 0.003  # basabas stopu girisin bu kadar ustune koy (komisyon + kayma payi)
+  trail_tiers: null      # kar buyudukce daralan iz: [[3, 3.0], [6, 2.0]] = kar 3 ATR'yi gecince 3xATR, 6'yi gecince 2xATR
+  lock_activate_pct: null  # "%30 kazaninca zirveden %10 dususte sat" kilidi (ATR stop'un ustune): 0.30 / 0.10. Eski piramitle notr,
+  lock_trail_pct: 0.10     #   6x0.2 piramitle -3 puan -> kapali. Dar kilitler kaybettirdi: 15/5 -> +90, 10/4 -> +52 (mevcut +137)
+  partial_tp_atr: null   # kismi kar alma: kar bu kadar ATR olunca pozisyonun partial_tp_frac kadari satilir, kalan kosar
+  partial_tp_frac: 0.5
+  partial_move_be: true  # kismi satistan sonra kalanin stopu basabasa cekilsin mi
+  # --- dalgali donem denemeleri (2026-09-04, Kasim-Aralik 2024 icin; reports/dalgali_donem). Hepsi genelde kotu -> kapali.
+  #     Simdilik SADECE backtest'te calisir (canli bota eklenmedi); acmadan once soyle. ---
+  trail_min_pct: null          # iz suren stop zirveye bu yuzdeden yakin olamaz. 0.08: 2026 +26 ama 2024 +94 (mevcut +188)
+  reentry_above_peak_bars: 0   # cikistan sonra N mum boyunca eski zirve asilmadan girme. 30: mevcutla ayni, dusus 23.8
+  reentry_small_bars: 0        # zararli cikistan sonra N mum boyunca risk x reentry_size_factor. 60: +126 (mevcut +188)
+  reentry_size_factor: 0.5
+  # --- testere (rejim) tespiti ve testerede davranis (2026-09-05, reports/testere_rejimi). SADECE backtest. Hepsi kotu -> kapali.
+  #     ADX gecikmeli: Kasim 17-19 2024'te ADX 15-21 (testere dedi) ama hemen ardindan +10% geldi; Kasim 27'de 22 (trend dedi) ve stop yedi.
+  #     ADX<20 dur: +137 (mevcut +188), dusus 22 (26). ADX<25: +90. CHOP>55: +124. Testerede ortalamaya donus: 2.7 yilda 6 islem, +19$. ---
+  regime_mode: null        # null | adx | chop | both | any
+  regime_period: 14
+  adx_min: 20              # ADX bunun altinda -> testere
+  chop_max: 61.8           # Choppiness bunun ustunde -> testere
+  range_no_entry: true     # testerede yeni trend girisi yok
+  range_no_pyramid: true   # testerede kademe eklenmez
+  range_mr: false          # testerede ortalamaya donus: Bollinger alt bant / RSI dusukken al, orta banda sat
+  mr_stop_atr: 2.0
+  mr_max_bars: 30
+  mr_risk_factor: 1.0
+  mr_rsi_max: 35
   # --- piramit (Turtle): trend lehimize gittikce kademe ekle ---
-  pyramid_max_units: 4   # toplam kademe (1 = piramit kapali). Her kademe ilk giris gibi boyutlanir
-  pyramid_step_atr: 0.5  # son kademeden bu kadar ATR yukari gidince yeni kademe
+  pyramid_max_units: 6   # toplam kademe (1 = piramit kapali). Her kademe ilk giris gibi boyutlanir
+  pyramid_step_atr: 0.2  # son kademeden bu kadar ATR yukari gidince yeni kademe
+  # 2026-09-04: 4x0.5 -> 6x0.2 (reports/boyut_ve_bekleme, piramit_ince_ayar). Sebep: Kasim 2024 ralisinde bot ilk gun sadece
+  # %13 pozisyondaydi, kademeler 0.5 ATR'de yavas doldu. 6x0.2 ile 4 pencerede +184/+91/+64/+13 (eski +140/+68/+36/+10), dusus ayni.
+  # Komsu ayarlar (5-10 kademe, 0.2-0.25 adim) da iyi -> saglam. Risk %2 ve stop 4/6 kotu; risk %2 2024'te %30 frenine takildi.
 
 # Hesap geneli risk kurallari (tum profiller icin ortak sinirlar)
 risk:

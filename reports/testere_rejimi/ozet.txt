@@ -1,0 +1,53 @@
+====================================================================================================
+CIKIS MEKANIZMASI KIYASI  |  1000 USDT  |  buyuk %100  |  pencereler: 2024-01-01, 2025-01-01, 2025-07-01, 2026-01-01
+====================================================================================================
+Varyant                                    2024-01           2025-01           2025-07           2026-01  ort_skor
+(getiri% / dusus%)              
+A mevcut                            +188.1 /  26.2     +93.8 /  19.2     +64.4 /  19.3     +12.8 /  15.0     73.23
+N MR her zaman (trend sinyali yoksa)    +174.7 /  29.8     +93.1 /  20.4     +63.8 /  20.4     +11.7 /  15.8     68.79
+D ADX<20: sadece giris yok          +141.5 /  25.4     +67.2 /  17.8     +46.6 /  17.8     +12.3 /  12.2     55.11
+B ADX<20: giris+kademe yok          +137.4 /  22.4     +60.7 /  18.8     +47.0 /  18.8     +10.0 /  13.5     52.92
+M ADX<20 + MR RSI<30 sart           +137.4 /  22.4     +60.7 /  18.8     +47.0 /  18.8     +10.0 /  13.5     52.92
+I ADX<20 + testerede MR (risk x1)    +135.4 /  22.6     +61.4 /  18.2     +44.6 /  18.2     +10.1 /  13.2     52.25
+K ADX<20 + MR stop 3 ATR            +133.3 /  22.7     +60.1 /  18.4     +46.4 /  18.4      +9.3 /  13.3     51.71
+E ADX<20: sadece kademe yok         +137.4 /  22.9     +60.4 /  21.7     +44.8 /  21.7      +7.7 /  15.7     51.20
+J ADX<20 + MR (risk x0.5)           +134.1 /  22.6     +59.6 /  18.5     +43.6 /  18.5      +9.1 /  13.3     51.13
+H ADX<20 veya CHOP>55               +127.5 /  20.5     +48.4 /  19.4     +42.1 /  19.4      +9.3 /  13.3     47.47
+G CHOP>55: giris+kademe yok         +124.4 /  25.5     +51.4 /  21.4     +41.6 /  21.4      +9.4 /  17.3     45.93
+L ADX<25 + MR                        +90.3 /  18.3     +19.9 /  18.3     +17.2 /  18.3      -4.8 /  11.1     25.85
+C ADX<25: giris+kademe yok           +90.1 /  19.1     +17.0 /  19.1     +15.6 /  19.1      -7.1 /  12.7     24.20
+F ADX28<20: giris+kademe yok         +42.3 /  26.8      +9.8 /  15.0      +7.9 /  14.8     -10.2 /  13.6      9.96
+al-tut                                       +48.3             -20.9             -13.4             -13.4
+----------------------------------------------------------------------------------------------------
+                                      ort_getiri  min_getiri  ort_dusus  max_dusus  ort_skor  pozitif_pencere
+varyant                                                                                                      
+A mevcut                                   89.81       12.84      19.93      26.25     73.23                4
+N MR her zaman (trend sinyali yoksa)       85.87       11.74      21.60      29.78     68.79                4
+D ADX<20: sadece giris yok                 66.91       12.29      18.30      25.39     55.11                4
+B ADX<20: giris+kademe yok                 63.78       10.04      18.40      22.45     52.92                4
+M ADX<20 + MR RSI<30 sart                  63.78       10.04      18.40      22.45     52.92                4
+I ADX<20 + testerede MR (risk x1)          62.86       10.07      18.05      22.59     52.25                4
+K ADX<20 + MR stop 3 ATR                   62.27        9.29      18.18      22.66     51.71                4
+E ADX<20: sadece kademe yok                62.56        7.65      20.52      22.95     51.20                4
+J ADX<20 + MR (risk x0.5)                  61.61        9.08      18.23      22.59     51.13                4
+H ADX<20 veya CHOP>55                      56.84        9.27      18.15      20.48     47.47                4
+G CHOP>55: giris+kademe yok                56.69        9.41      21.40      25.51     45.93                4
+L ADX<25 + MR                              30.67       -4.83      16.53      18.34     25.85                3
+C ADX<25: giris+kademe yok                 28.91       -7.06      17.47      19.06     24.20                3
+F ADX28<20: giris+kademe yok               12.46      -10.17      17.55      26.78      9.96                3
+----------------------------------------------------------------------------------------------------
+Varyant parametreleri:
+  A mevcut                         {}
+  B ADX<20: giris+kademe yok       {"regime_mode": "adx", "adx_min": 20}
+  C ADX<25: giris+kademe yok       {"regime_mode": "adx", "adx_min": 25}
+  D ADX<20: sadece giris yok       {"regime_mode": "adx", "adx_min": 20, "range_no_pyramid": false}
+  E ADX<20: sadece kademe yok      {"regime_mode": "adx", "adx_min": 20, "range_no_entry": false}
+  F ADX28<20: giris+kademe yok     {"regime_mode": "adx", "adx_min": 20, "regime_period": 28}
+  G CHOP>55: giris+kademe yok      {"regime_mode": "chop", "chop_max": 55}
+  H ADX<20 veya CHOP>55            {"regime_mode": "any", "adx_min": 20, "chop_max": 55}
+  I ADX<20 + testerede MR (risk x1) {"regime_mode": "adx", "adx_min": 20, "range_mr": true, "mr_stop_atr": 2.0, "mr_risk_factor": 1.0}
+  J ADX<20 + MR (risk x0.5)        {"regime_mode": "adx", "adx_min": 20, "range_mr": true, "mr_stop_atr": 2.0, "mr_risk_factor": 0.5}
+  K ADX<20 + MR stop 3 ATR         {"regime_mode": "adx", "adx_min": 20, "range_mr": true, "mr_stop_atr": 3.0, "mr_risk_factor": 1.0}
+  L ADX<25 + MR                    {"regime_mode": "adx", "adx_min": 25, "range_mr": true, "mr_stop_atr": 2.0, "mr_risk_factor": 1.0}
+  M ADX<20 + MR RSI<30 sart        {"regime_mode": "adx", "adx_min": 20, "range_mr": true, "mr_stop_atr": 2.0, "mr_rsi_max": 30, "mr_band_tol": -1.0}
+  N MR her zaman (trend sinyali yoksa) {"range_mr": true, "mr_stop_atr": 2.0, "mr_risk_factor": 1.0}

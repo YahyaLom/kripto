@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from bot.config import PROFILE_RISK_KEYS, Profile, normalize_allocation
-from bot.risk import Position, check_exit, initial_stops, size_position, update_stop
+from bot.risk import Position, check_exit, check_partial, initial_stops, size_position, update_stop
 from bot.strategy import prepare
 
 log = logging.getLogger("bot.backtest")
@@ -43,6 +43,7 @@ class BacktestResult:
     params: dict = field(default_factory=dict)
     profile_labels: dict = field(default_factory=dict)
     allocation: dict = field(default_factory=dict)
+    invested: pd.Series | None = None         # zaman -> pozisyonlardaki para (nakit haric)
 
     # ---- metrikler ----
     @property
@@ -212,6 +213,9 @@ def run_backtest(
 
     bar_no: dict[str, int] = {s: 0 for s in prepared}
     last_exit_bar: dict[str, int] = {}
+    last_exit_peak: dict[str, float] = {}     # son cikista pozisyonun zirvesi
+    last_exit_loss: dict[str, bool] = {}      # son islem zararla mi kapandi
+    opened_bar: dict[str, int] = {}
 
     for ts in index:
         for s in prepared:
@@ -236,22 +240,45 @@ def run_backtest(
             exit_reason, exit_price = (None, 0.0)
             if exit_:
                 exit_reason, exit_price = exit_
+            elif pos.kind == "mr":
+                if bar_no[sym] - opened_bar.get(sym, bar_no[sym]) >= int(sp.get("mr_max_bars", 30)):
+                    exit_reason, exit_price = "MR_TIME", float(row["close"])
             elif bool(row["sell_signal"]):
                 exit_reason, exit_price = "SIGNAL", float(row["close"])
             if exit_reason:
                 last_exit_bar[sym] = bar_no[sym]
+                last_exit_peak[sym] = pos.highest
                 fill = exit_price * (1 - slippage)
                 gross = fill * pos.qty
                 fee_amt = gross * fee
                 cash += gross - fee_amt
                 pnl = gross - fee_amt - pos.entry_price * pos.qty - pos.entry_fee
-                trades.append(Trade(sym, pos.opened_at, ts, pos.entry_price, fill, pos.qty, pnl, pnl / (pos.entry_price * pos.qty), exit_reason, sym_profile[sym].name))
+                reason_txt = exit_reason if pos.kind == "trend" or exit_reason.startswith("MR") else "MR_" + exit_reason
+                trades.append(Trade(sym, pos.opened_at, ts, pos.entry_price, fill, pos.qty, pnl, pnl / (pos.entry_price * pos.qty), reason_txt, sym_profile[sym].name))
+                last_exit_loss[sym] = (pnl + pos.realized) < 0
                 del positions[sym]
-            elif sp.get("trailing", True) and pd.notna(row["atr"]):
-                update_stop(pos, float(row["high"]), float(row["atr"]), sp)
-                # --- piramit: trend lehimize gittikce kademe ekle ---
+            elif pos.kind == "trend" and sp.get("trailing", True) and pd.notna(row["atr"]):
+                atr_now = float(row["atr"])
+                # --- kismi kar alma: hedefe gelince bir kismini sat, kalan kosar ---
+                part = check_partial(pos, float(row["high"]), atr_now, sp)
+                if part:
+                    p_qty, p_px = part
+                    fill = p_px * (1 - slippage)
+                    gross = fill * p_qty
+                    fee_amt = gross * fee
+                    fee_share = pos.entry_fee * (p_qty / pos.qty)
+                    pnl = gross - fee_amt - pos.entry_price * p_qty - fee_share
+                    cash += gross - fee_amt
+                    pos.realized += pnl
+                    pos.reduce(p_qty)
+                    trades.append(Trade(sym, pos.opened_at, ts, pos.entry_price, fill, p_qty, pnl, pnl / (pos.entry_price * p_qty), "PARTIAL", sym_profile[sym].name))
+                    if sp.get("partial_move_be", True):
+                        pos.stop = max(pos.stop, pos.entry_price * (1 + float(sp.get("breakeven_buffer", 0.003))))
+                update_stop(pos, float(row["high"]), atr_now, sp)
+                # --- piramit: trend lehimize gittikce kademe ekle (kismi satistan sonra eklenmez) ---
                 max_units = int(sp.get("pyramid_max_units", 1))
-                if pos.units < max_units and not halted and not daily_locked:
+                if pos.units < max_units and not pos.partial_done and not halted and not daily_locked \
+                        and not (sp.get("range_no_pyramid", True) and bool(row.get("is_range", False))):
                     step = float(sp.get("pyramid_step_atr", 1.0)) * float(row["atr"])
                     ref = pos.last_add_price or pos.entry_price
                     if float(row["close"]) >= ref + step:
@@ -260,7 +287,7 @@ def run_backtest(
                         invested = sum(positions[s].qty * positions[s].entry_price for s in positions if sym_profile[s] is prof)
                         remaining = budget - invested
                         add_px = float(row["close"]) * (1 + slippage)
-                        add_qty = size_position(budget, min(cash, remaining), add_px, pos.stop, prof.risk)
+                        add_qty = size_position(budget, min(cash, remaining), add_px, pos.stop, _scaled_risk(prof.risk, pos.size_factor))
                         if add_qty > 0 and add_qty * add_px >= MIN_ORDER_USDT and remaining >= MIN_ORDER_USDT:
                             add_fee = add_qty * add_px * fee
                             cash -= add_qty * add_px + add_fee
@@ -281,13 +308,26 @@ def run_backtest(
                 if sym in positions or ts not in p.index or len(positions) >= risk_params["max_open_positions"]:
                     continue
                 row = p.loc[ts]
-                if not bool(row["buy_signal"]) or pd.isna(row["atr"]) or row["atr"] <= 0:
+                if pd.isna(row["atr"]) or row["atr"] <= 0:
+                    continue
+                kind = "trend" if bool(row["buy_signal"]) else ("mr" if bool(row.get("mr_buy", False)) else None)
+                if kind is None:
                     continue
                 prof = sym_profile[sym]
                 pr, sp = prof.risk, prof.strategy
                 cooldown = int(sp.get("reentry_cooldown_bars", 0))
-                if sym in last_exit_bar and bar_no[sym] - last_exit_bar[sym] < cooldown:
+                since_exit = bar_no[sym] - last_exit_bar[sym] if sym in last_exit_bar else None
+                if since_exit is not None and since_exit < cooldown:
                     continue
+                # zirve kirilimi sarti: son cikistan sonra N mum boyunca, fiyat eski zirveyi asmadan yeniden girme
+                above_bars = int(sp.get("reentry_above_peak_bars", 0))
+                if above_bars and since_exit is not None and since_exit < above_bars and float(row["close"]) <= last_exit_peak.get(sym, 0.0):
+                    continue
+                # zarardan sonra kucuk boyut: son islem zararli ve N mum gecmediyse risk x carpan
+                size_factor = 1.0
+                factor_bars = int(sp.get("reentry_small_bars", 0))
+                if factor_bars and since_exit is not None and since_exit < factor_bars and last_exit_loss.get(sym):
+                    size_factor = float(sp.get("reentry_size_factor", 0.5))
                 open_in_profile = [s for s in positions if sym_profile[s] is prof]
                 if len(open_in_profile) >= pr["max_open_positions"]:
                     continue
@@ -297,16 +337,25 @@ def run_backtest(
                 if remaining < MIN_ORDER_USDT:
                     continue
                 entry = float(row["close"]) * (1 + slippage)
-                stop, tp = initial_stops(entry, float(row["atr"]), sp["atr_stop_mult"], sp.get("atr_tp_mult"))
-                qty = size_position(budget, min(cash, remaining), entry, stop, pr)
+                if kind == "mr":
+                    stop, _ = initial_stops(entry, float(row["atr"]), float(sp.get("mr_stop_atr", 2.0)), None)
+                    tp = float(row["bb_mid"])
+                    if tp <= entry:
+                        continue
+                    size_factor *= float(sp.get("mr_risk_factor", 1.0))
+                else:
+                    stop, tp = initial_stops(entry, float(row["atr"]), sp["atr_stop_mult"], sp.get("atr_tp_mult"))
+                qty = size_position(budget, min(cash, remaining), entry, stop, _scaled_risk(pr, size_factor))
                 cost = qty * entry
                 if qty <= 0 or cost < MIN_ORDER_USDT:
                     continue
                 fee_amt = cost * fee
                 cash -= cost + fee_amt
-                positions[sym] = Position(sym, qty, entry, stop, tp, entry, ts, fee_amt)
+                positions[sym] = Position(sym, qty, entry, stop, tp, entry, ts, fee_amt, entry_atr=float(row["atr"]), size_factor=size_factor, kind=kind)
+                opened_bar[sym] = bar_no[sym]
 
-        equity_curve.append((ts, _mark(cash, positions, prepared, ts)))
+        eq_now = _mark(cash, positions, prepared, ts)
+        equity_curve.append((ts, eq_now, eq_now - cash))
 
     # --- acik kalanlari son fiyattan kapat ---
     for sym, pos in list(positions.items()):
@@ -319,8 +368,10 @@ def run_backtest(
         trades.append(Trade(sym, pos.opened_at, last_ts, pos.entry_price, px, pos.qty, pnl, pnl / (pos.entry_price * pos.qty), "END", sym_profile[sym].name))
     positions.clear()
 
-    eq = pd.Series({ts: v for ts, v in equity_curve}, dtype=float)
+    eq = pd.Series({ts: v for ts, v, _ in equity_curve}, dtype=float)
     eq.index = pd.DatetimeIndex(eq.index)
+    inv = pd.Series({ts: v for ts, _, v in equity_curve}, dtype=float)
+    inv.index = pd.DatetimeIndex(inv.index)
 
     # al-tut: sermayeyi profil paylarina gore, profil icinde ciftlere esit bolup ilk mumda al, sonda sat
     bh = 0.0
@@ -333,7 +384,13 @@ def run_backtest(
             bh += alloc[name] / len(syms) * (float(p["close"].iloc[-1]) / float(p["close"].iloc[0]) - 1.0)
 
     labels = {name: prof.label for name, prof in profiles.items() if any(s in prepared for s in prof.pairs)}
-    return BacktestResult(trades, eq, initial_capital, bh, dict(strategy_params), labels, alloc)
+    return BacktestResult(trades, eq, initial_capital, bh, dict(strategy_params), labels, alloc, inv)
+
+
+def _scaled_risk(risk: dict, factor: float) -> dict:
+    if factor == 1.0:
+        return risk
+    return dict(risk, risk_per_trade=risk["risk_per_trade"] * factor)
 
 
 def _mark(cash: float, positions: dict[str, Position], prepared: dict[str, pd.DataFrame], ts) -> float:

@@ -15,7 +15,7 @@ from bot.exchange import Exchange
 from bot.executor import LiveExecutor, PaperExecutor
 from bot.notifier import Notifier
 from bot.portfolio import Portfolio
-from bot.risk import Position, RiskGuard, check_exit, initial_stops, size_position, update_stop
+from bot.risk import Position, RiskGuard, check_exit, check_partial, initial_stops, size_position, update_stop
 from bot.strategy import evaluate_bar, prepare
 
 log = logging.getLogger("bot.trader")
@@ -127,7 +127,7 @@ class Trader:
             log.info("%s: miktar cok kucuk (%.6f), giris atlandi", sym, qty)
             return
         fill = self.executor.buy(sym, qty, price)
-        pos = Position(sym, fill.qty, fill.price, stop, tp, fill.price, datetime.now(timezone.utc), fill.fee)
+        pos = Position(sym, fill.qty, fill.price, stop, tp, fill.price, datetime.now(timezone.utc), fill.fee, entry_atr=atr)
         self.pf.add_position(pos)
         self.pf.log_order(sym, "BUY", fill.qty, fill.price, fill.fee, fill.order_id, reason)
         self.positions[sym] = pos
@@ -160,10 +160,26 @@ class Trader:
         log.info(msg)
         self.notify.send(msg)
 
+    def _partial(self, sym: str, qty: float, price: float, sp: dict) -> None:
+        """Kismi kar alma: pozisyonun bir kismini satar, kalan iz suren stop ile kosar."""
+        pos = self.positions[sym]
+        fill = self.executor.sell(sym, qty, price)
+        fee_share = pos.entry_fee * (fill.qty / pos.qty)
+        pnl = fill.price * fill.qty - fill.fee - pos.entry_price * fill.qty - fee_share
+        pos.realized += pnl
+        pos.reduce(fill.qty)
+        if sp.get("partial_move_be", True):
+            pos.stop = max(pos.stop, pos.entry_price * (1 + float(sp.get("breakeven_buffer", 0.003))))
+        self.pf.update_position(pos)
+        self.pf.log_order(sym, "SELL", fill.qty, fill.price, fill.fee, fill.order_id, "PARTIAL kismi kar")
+        msg = f"KISMI SATIS {sym} | {fill.qty:.6f} @ {fill.price:.4f} | PnL {pnl:+.2f} {self.quote} | kalan {pos.qty:.6f} | stop {pos.stop:.4f}"
+        log.info(msg)
+        self.notify.send(msg)
+
     def _close(self, sym: str, price: float, reason: str) -> None:
         pos = self.positions[sym]
         fill = self.executor.sell(sym, pos.qty, price)
-        pnl = fill.price * fill.qty - fill.fee - pos.entry_price * pos.qty - pos.entry_fee
+        pnl = fill.price * fill.qty - fill.fee - pos.entry_price * pos.qty - pos.entry_fee + pos.realized
         self.pf.close_position(pos, fill.price, pnl, reason)
         self.last_exit[sym] = datetime.now(timezone.utc)
         self.pf.log_order(sym, "SELL", fill.qty, fill.price, fill.fee, fill.order_id, reason)
@@ -228,13 +244,16 @@ class Trader:
                 if sig.action == "SELL":
                     self._close(sym, prices[sym], "SIGNAL")
                 elif sp.get("trailing", True) and sig.atr > 0:
+                    part = check_partial(pos, float(row["high"]), sig.atr, sp)
+                    if part:
+                        self._partial(sym, part[0], prices[sym], sp)
                     old = pos.stop
                     update_stop(pos, float(row["high"]), sig.atr, sp)
                     if pos.stop != old:
                         self.pf.update_stops(pos)
                         log.info("%s iz suren stop %.4f -> %.4f", sym, old, pos.stop)
                     max_units = int(sp.get("pyramid_max_units", 1))
-                    if pos.units < max_units and self.guard.can_open_new(equity)[0]:
+                    if pos.units < max_units and not pos.partial_done and self.guard.can_open_new(equity)[0]:
                         ref = pos.last_add_price or pos.entry_price
                         if float(row["close"]) >= ref + float(sp.get("pyramid_step_atr", 1.0)) * sig.atr:
                             self._add_unit(sym, prices[sym], equity)

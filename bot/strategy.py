@@ -67,10 +67,40 @@ def prepare(df: pd.DataFrame, params: dict) -> pd.DataFrame:
     if not params.get("signal_exit", True):
         out["sell_signal"] = False   # sadece stop ile cikis
 
+    # --- rejim tespiti: testere (yon yok) mu, trend mi? ---
+    mode = params.get("regime_mode")            # null | adx | chop | both (ikisi de testere diyorsa) | any (biri dese yeter)
+    if mode:
+        adx_range = out["adx"] < float(params.get("adx_min", 20))
+        chop_range = out["chop"] > float(params.get("chop_max", 61.8))
+        if mode == "adx":
+            is_range = adx_range
+        elif mode == "chop":
+            is_range = chop_range
+        elif mode == "both":
+            is_range = adx_range & chop_range
+        elif mode == "any":
+            is_range = adx_range | chop_range
+        else:
+            raise ValueError(f"bilinmeyen regime_mode: {mode}")
+        out["is_range"] = is_range.fillna(False)
+        if params.get("range_no_entry", True):
+            out["buy_signal"] = out["buy_signal"] & ~out["is_range"]
+    else:
+        out["is_range"] = False
+
+    # --- testerede ortalamaya donus (mean reversion): alt banttan al, orta banda sat ---
+    if params.get("range_mr"):
+        mr_zone = out["is_range"] if mode else pd.Series(True, index=out.index)
+        below = close <= out["bb_low"] * (1 + float(params.get("mr_band_tol", 0.0)))
+        rsi_low = out["rsi"] <= float(params.get("mr_rsi_max", 35))
+        out["mr_buy"] = mr_zone & trend_ok & (below | rsi_low)
+    else:
+        out["mr_buy"] = False
+
     # Gostergeler isinmadan sinyal uretme
-    warm_cols = ["ema_trend", "rsi", "atr"] + [c for c in ("don_high", "don_low") if c in out.columns]
+    warm_cols = ["ema_trend", "rsi", "atr"] + [c for c in ("don_high", "don_low", "adx", "chop", "bb_mid") if c in out.columns]
     warmup = out[warm_cols].isna().any(axis=1)
-    out.loc[warmup, ["buy_signal", "sell_signal"]] = False
+    out.loc[warmup, ["buy_signal", "sell_signal", "mr_buy"]] = False
     return out
 
 

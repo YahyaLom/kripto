@@ -20,6 +20,11 @@ class Position:
     id: int | None = None
     units: int = 1                 # piramit: kac kademe alindi
     last_add_price: float = 0.0    # son kademe fiyati (0 = giris fiyati)
+    entry_atr: float = 0.0         # giris anindaki ATR (kar esikleri buna gore olculur; 0 = guncel ATR kullan)
+    partial_done: int = 0          # kismi kar alindi mi (1 = alindi)
+    realized: float = 0.0          # kismi satislardan cebe giren net kar
+    size_factor: float = 1.0       # bu pozisyonun risk carpani (zarardan sonra yeniden giriste kucuk boyut)
+    kind: str = "trend"           # trend: iz suren stop + piramit | mr: testerede ortalamaya donus (sabit stop + hedef)
 
     def add(self, qty: float, price: float, fee: float) -> None:
         """Pozisyona kademe ekler; ortalama giris fiyatini gunceller."""
@@ -29,6 +34,18 @@ class Position:
         self.entry_fee += fee
         self.units += 1
         self.last_add_price = price
+
+    def reduce(self, qty: float) -> None:
+        """Kismi satis: miktar ve komisyon payini dusurur, ortalama giris degismez."""
+        frac = qty / self.qty
+        self.entry_fee *= 1 - frac
+        self.qty -= qty
+        self.partial_done = 1
+
+    def profit_atr(self, price: float, atr: float) -> float:
+        """Ortalama girise gore kar, ATR cinsinden."""
+        ref = self.entry_atr or atr
+        return (price - self.entry_price) / ref if ref > 0 else 0.0
 
     def unrealized(self, price: float) -> float:
         return (price - self.entry_price) * self.qty
@@ -81,26 +98,71 @@ def update_stop(pos: Position, bar_high: float, atr: float, params: dict) -> Non
       atr_trail : stop = zirve - atr_stop_mult x ATR
       pct_trail : kar trail_activate_pct'yi gecince stop = zirve x (1 - trail_pct)
       ema       : iz suren stop yok (cikis sinyalle), sadece zirve takibi
+    Ustune eklenebilen kar koruma mekanizmalari (hepsi opsiyonel, birlikte kullanilabilir):
+      trail_tiers    : [[kar_atr, carpan], ...] kar (zirve - giris) su kadar ATR'yi gecince iz suren
+                       carpan daralir. orn [[3, 3.0], [6, 2.0]]  (sadece atr_trail)
+      breakeven_atr  : kar bu kadar ATR'yi gecince stop en az giris x (1 + breakeven_buffer) olur
+      lock_activate_pct / lock_trail_pct : kar %activate'i gecince stop en az zirve x (1 - trail)
+                       ("%15 kazaninca zirveden %5 dususte sat" kilidi, ATR stop'un ustune)
+      trail_min_pct  : iz suren ATR stop'u zirvenin bu yuzdesinden daha yakina koyma (orn 0.10: en az %10 nefes payi)
     """
     if bar_high > pos.highest:
         pos.highest = bar_high
     mode = params.get("exit_mode", "atr_trail")
+    gain_atr = pos.profit_atr(pos.highest, atr)
+    candidates: list[float] = []
     if mode == "atr_trail":
         if atr <= 0:
             return
-        candidate = pos.highest - params["atr_stop_mult"] * atr
+        mult = float(params["atr_stop_mult"])
+        for threshold, tier_mult in params.get("trail_tiers") or []:
+            if gain_atr >= float(threshold):
+                mult = min(mult, float(tier_mult))
+        cand = pos.highest - mult * atr
+        floor = params.get("trail_min_pct")      # iz suren stop zirveye bu yuzdeden fazla yaklasamaz (dalgali donemde nefes payi)
+        if floor is not None:
+            cand = min(cand, pos.highest * (1 - float(floor)))
+        candidates.append(cand)
     elif mode == "pct_trail":
         activate = float(params.get("trail_activate_pct", 0.15))
         trail = float(params.get("trail_pct", 0.05))
-        if pos.highest < pos.entry_price * (1 + activate):
-            return
-        candidate = pos.highest * (1 - trail)
+        if pos.highest >= pos.entry_price * (1 + activate):
+            candidates.append(pos.highest * (1 - trail))
     elif mode == "ema":
-        return
+        pass
     else:
         raise ValueError(f"bilinmeyen exit_mode: {mode}")
-    if candidate > pos.stop:
-        pos.stop = candidate
+
+    be = params.get("breakeven_atr")
+    if be is not None and gain_atr >= float(be):
+        candidates.append(pos.entry_price * (1 + float(params.get("breakeven_buffer", 0.003))))
+    lock_act = params.get("lock_activate_pct")
+    if lock_act is not None and pos.highest >= pos.entry_price * (1 + float(lock_act)):
+        candidates.append(pos.highest * (1 - float(params.get("lock_trail_pct", 0.05))))
+
+    if candidates:
+        candidate = max(candidates)
+        if candidate > pos.stop:
+            pos.stop = candidate
+
+
+def check_partial(pos: Position, bar_high: float, atr: float, params: dict) -> tuple[float, float] | None:
+    """
+    Kismi kar alma: kar partial_tp_atr x ATR'ye ulasinca pozisyonun partial_tp_frac kadari satilir (bir kez).
+    Doner: (satilacak miktar, hedef fiyat) veya None. Kalan kisim iz suren stop ile kosar.
+    """
+    n = params.get("partial_tp_atr")
+    if n is None or pos.partial_done:
+        return None
+    ref = pos.entry_atr or atr
+    if ref <= 0:
+        return None
+    target = pos.entry_price + float(n) * ref
+    if bar_high < target:
+        return None
+    frac = float(params.get("partial_tp_frac", 0.5))
+    qty = pos.qty * frac
+    return (qty, target) if qty > 0 else None
 
 
 def size_position(budget: float, free_cash: float, entry: float, stop: float, risk_params: dict) -> float:
