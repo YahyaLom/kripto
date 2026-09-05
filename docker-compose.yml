@@ -1,0 +1,42 @@
+# Coolify bu dosyayi okuyup iki konteyner calistirir:
+#   bot   -> 7/24 testnet botu (arayuzu yok)
+#   panel -> web paneli, bot.yahyahaliloglu.com.tr uzerinden HTTPS ile
+# Ikisi ayni veritabanini (data/bot.db) ve ayni log klasorunu paylasir.
+
+services:
+  bot:
+    build: .
+    restart: unless-stopped
+    command: python -m bot.main --mode testnet
+    environment:
+      - TZ=UTC
+      - BINANCE_TESTNET_API_KEY=${BINANCE_TESTNET_API_KEY}
+      - BINANCE_TESTNET_SECRET=${BINANCE_TESTNET_SECRET}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}
+      - LIVE_CONFIRM=no
+    volumes:
+      - bot-data:/app/data
+      - bot-logs:/app/logs
+
+  panel:
+    build: .
+    restart: unless-stopped
+    command: python -m bot.dashboard
+    environment:
+      - SERVICE_FQDN_PANEL_8080
+      - TZ=UTC
+      - PANEL_HOST=0.0.0.0
+      - PANEL_PORT=8080
+      - PANEL_USER=${PANEL_USER}
+      - PANEL_PASS=${PANEL_PASS}
+      - BINANCE_TESTNET_API_KEY=${BINANCE_TESTNET_API_KEY}
+      - BINANCE_TESTNET_SECRET=${BINANCE_TESTNET_SECRET}
+      - LIVE_CONFIRM=no
+    volumes:
+      - bot-data:/app/data
+      - bot-logs:/app/logs
+
+volumes:
+  bot-data:
+  bot-logs:

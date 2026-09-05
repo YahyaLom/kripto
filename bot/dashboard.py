@@ -8,8 +8,11 @@ Sadece standart kutuphane + mevcut bot modulleri; ek bagimlilik yok.
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
+import os
+import secrets
 import sqlite3
 import sys
 import threading
@@ -29,6 +32,27 @@ from bot.strategy import prepare
 
 log = logging.getLogger("bot.dashboard")
 PORT = 8080
+
+# --- Sunucuda calisirken: dinlenecek adres, port ve panel parolasi ---
+# Yerelde hicbiri tanimli degil -> eskisi gibi 127.0.0.1:8080, parolasiz.
+PANEL_HOST = os.getenv("PANEL_HOST", "127.0.0.1")
+PANEL_PORT = int(os.getenv("PANEL_PORT", str(PORT)))
+PANEL_USER = os.getenv("PANEL_USER", "")
+PANEL_PASS = os.getenv("PANEL_PASS", "")
+
+
+def auth_ok(header: str | None) -> bool:
+    """PANEL_USER/PANEL_PASS tanimli degilse parola sorulmaz (yerel kullanim)."""
+    if not (PANEL_USER and PANEL_PASS):
+        return True
+    if not header or not header.startswith("Basic "):
+        return False
+    try:
+        raw = base64.b64decode(header[6:]).decode("utf-8")
+    except Exception:
+        return False
+    user, _, pw = raw.partition(":")
+    return secrets.compare_digest(user, PANEL_USER) and secrets.compare_digest(pw, PANEL_PASS)
 
 _settings = load_settings()
 _ex = Exchange(_settings.exchange["id"], "public")
@@ -298,6 +322,15 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):  # sessiz
         pass
 
+    def _require_auth(self) -> bool:
+        if auth_ok(self.headers.get("Authorization")):
+            return True
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="kriptoBot paneli"')
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        return False
+
     def _json(self, obj, code=200):
         body = json.dumps(obj, default=str).encode("utf-8")
         self.send_response(code)
@@ -307,6 +340,8 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if not self._require_auth():
+            return
         u = urlparse(self.path)
         q = parse_qs(u.query)
         try:
@@ -337,6 +372,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": f"{type(e).__name__}: {e}"}, 500)
 
     def do_POST(self):
+        if not self._require_auth():
+            return
         u = urlparse(self.path)
         try:
             n = int(self.headers.get("Content-Length", 0))
@@ -558,8 +595,14 @@ def main(port: int = PORT) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
     logging.getLogger("ccxt").setLevel(logging.WARNING)
     logging.getLogger("urllib3").setLevel(logging.WARNING)
-    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    log.info("Panel hazir: http://localhost:%d  (kapatmak icin Ctrl+C)", port)
+    host = PANEL_HOST
+    if port == PORT:
+        port = PANEL_PORT
+    srv = ThreadingHTTPServer((host, port), Handler)
+    if PANEL_USER and PANEL_PASS:
+        log.info("Panel hazir: http://%s:%d  (kullanici: %s)", host, port, PANEL_USER)
+    else:
+        log.info("Panel hazir: http://%s:%d  (PAROLA KAPALI - sadece yerel kullanim)", host, port)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
