@@ -65,7 +65,8 @@ _lock = threading.Lock()
 def _db():
     if not DB_PATH.exists():
         return None
-    conn = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, check_same_thread=False)
+    conn = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, check_same_thread=False, timeout=30.0)
+    conn.execute("PRAGMA busy_timeout=30000")
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -172,6 +173,18 @@ def set_allocation(pcts: dict[str, float]) -> dict[str, float]:
     alloc = normalize_allocation(pcts, list(_settings.profiles))
     Portfolio(DB_PATH, "global").set_global("allocation", json.dumps(alloc))
     return alloc
+
+
+def set_halted(mode: str, halted: bool) -> None:
+    """Durdurulmus botu panelden devam ettirir (veya elle durdurur).
+
+    Bot bu bayragi dakikada bir okur; True ise islem yapmaz, False olunca
+    kaldigi yerden devam eder.
+    """
+    pf = Portfolio(DB_PATH, mode)
+    pf.set_state("halted", "1" if halted else "0")
+    if not halted:
+        pf.set_state("halt_reason", "")
 
 
 # ---------------------------------------------------------------- canli durum
@@ -382,6 +395,12 @@ class Handler(BaseHTTPRequestHandler):
                 alloc = set_allocation({k: float(v) for k, v in body.items()})
                 log.info("dagilim guncellendi: %s", alloc)
                 self._json({"ok": True, "allocation": alloc})
+            elif u.path == "/api/halt":
+                mode = str(body.get("mode") or "testnet")
+                halted = bool(body.get("halted"))
+                set_halted(mode, halted)
+                log.info("%s modu %s", mode, "durduruldu" if halted else "devam ettirildi")
+                self._json({"ok": True, "halted": halted})
             else:
                 self._json({"error": "bulunamadi"}, 404)
         except Exception as e:
@@ -429,6 +448,12 @@ pre{background:var(--page);border:1px solid var(--border);border-radius:6px;padd
 <span class="sp"></span><small id="upd"></small></header>
 <main>
 <section id="live">
+ <div id="haltBox" class="card" style="display:none;border-color:var(--bad)">
+  <h2 style="color:var(--bad)">Bot durduruldu</h2>
+  <div id="haltReason" class="note" style="margin-bottom:10px"></div>
+  <button class="primary" id="resumeBtn">Botu devam ettir</button>
+  <span id="haltMsg" class="note"></span>
+ </div>
  <div class="tiles" id="liveTiles"></div>
 
  <div class="card"><h2>Sermaye dağılımı: büyük coinler / küçük coinler</h2>
@@ -518,6 +543,13 @@ $('#allocSave').onclick=async()=>{const v=+$('#allocRange').value;$('#allocMsg')
   allocDirty=false;$('#allocMsg').textContent='Kaydedildi. Bot bir sonraki turda (en geç 30 sn) uygular.';$('#scnAlloc').value=v;loadLive()}
  catch(e){$('#allocMsg').innerHTML='<span class="err">Hata: '+e.message+'</span>'}};
 
+$('#resumeBtn').onclick=async()=>{
+ $('#haltMsg').textContent=' devam ettiriliyor...';
+ try{const r=await fetch('/api/halt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:$('#mode').value,halted:false})});
+  const d=await r.json();if(d.error)throw new Error(d.error);
+  $('#haltMsg').textContent=' tamam, bot en geç bir dakika içinde devam eder.';loadLive()}
+ catch(e){$('#haltMsg').innerHTML=' <span class="err">Hata: '+e.message+'</span>'}};
+
 // ---- canli ----
 let liveData=null;
 async function loadLive(){
@@ -527,6 +559,9 @@ async function loadLive(){
 }
 function renderLive(d){
  d.profiles.forEach(p=>LABELS[p.name]=p.label);
+ const durdu=d.state&&d.state.halted==='1';
+ $('#haltBox').style.display=durdu?'':'none';
+ if(durdu)$('#haltReason').textContent='Sebep: '+(d.state.halt_reason||'bilinmiyor')+'. Açık pozisyonlar korunuyor, yeni işlem açılmıyor. Devam ettirmeden önce sebebi kontrol edin.';
  const eq=d.total_equity,eq0=d.equity.length?d.equity[0][1]:null;
  const unreal=d.positions.reduce((a,p)=>a+p.unrealized,0),real=d.trades.reduce((a,t)=>a+t.pnl,0);
  const wins=d.trades.filter(t=>t.pnl>0).length;

@@ -206,6 +206,8 @@ class RiskGuard:
     consecutive_errors: int = 0
     halted: bool = False
     halt_reason: str = ""
+    halt_strikes: int = 0
+    required_halt_strikes: int = 3
 
     def roll_day(self, equity: float, today: str | None = None) -> bool:
         """Gun degistiyse gunluk sayaci sifirlar. Degistiyse True doner."""
@@ -238,11 +240,20 @@ class RiskGuard:
         return True, ""
 
     def check_halt(self, equity: float) -> bool:
-        """Toplam dusus limiti asildiysa botu durdurur."""
+        """Toplam dusus limiti asildiysa botu durdurur.
+
+        Tek bir olcum yetmez. Borsa bakiyeyi eksik dondurdugunde sermaye bir
+        anligina dusuk gorunup botu bosuna durduruyordu; artik limitin ust uste
+        required_halt_strikes kez asilmasi gerekiyor.
+        """
         self.update_peak(equity)
         if self.drawdown_pct(equity) >= self.max_drawdown_limit:
-            self.halted = True
-            self.halt_reason = f"toplam dusus limiti ({self.max_drawdown_limit:.0%}) asildi"
+            self.halt_strikes += 1
+            if self.halt_strikes >= self.required_halt_strikes:
+                self.halted = True
+                self.halt_reason = f"toplam dusus limiti ({self.max_drawdown_limit:.0%}) asildi"
+        else:
+            self.halt_strikes = 0
         return self.halted
 
     def record_error(self) -> bool:

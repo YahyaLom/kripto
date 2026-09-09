@@ -70,8 +70,17 @@ class Exchange:
         return self._retry(self.client.fetch_balance)
 
     def free_balance(self, asset: str) -> float:
+        """Serbest bakiye.
+
+        Borsa bakiye tablosunu vermezse SIFIR DONMEZ, hata firlatir. Eskiden
+        sessizce 0.0 donuyordu; borsa kesintiye girdiginde sermaye oldugundan
+        cok dusuk gorunup risk korumasini bosuna tetikliyordu.
+        """
         bal = self.fetch_balance()
-        return float(bal.get("free", {}).get(asset, 0.0) or 0.0)
+        free = bal.get("free")
+        if not isinstance(free, dict) or not free:
+            raise ccxt.ExchangeError("borsa serbest bakiye tablosunu dondurmedi, bakiye okunamadi")
+        return float(free.get(asset) or 0.0)
 
     # ---------- emir ----------
     def round_amount(self, symbol: str, amount: float) -> float:

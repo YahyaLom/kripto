@@ -56,8 +56,22 @@ def test_riskguard_daily_and_drawdown():
     assert g.can_open_new(980)[0] is True
     assert g.can_open_new(969)[0] is False      # -3.1%
     assert g.check_halt(900) is False
-    assert g.check_halt(840) is True             # -16%
+    # Limit asildi ama tek olcum yetmez: ust uste 3 kez gerekiyor.
+    assert g.check_halt(840) is False            # -16%, 1. olcum
+    assert g.check_halt(840) is False            # 2. olcum
+    assert g.check_halt(840) is True             # 3. olcum -> durdu
     assert g.halted
+
+
+def test_riskguard_tek_bozuk_olcum_durdurmaz():
+    """Borsa bakiyeyi eksik dondurup sermaye bir anligina dusuk gorunurse
+    bot durmamali; olcum duzelince sayac sifirlanmali."""
+    g = RiskGuard(0.03, 0.30, 5, peak_equity=1000, day_start_equity=1000)
+    assert g.check_halt(370) is False            # bozuk okuma
+    assert g.halt_strikes == 1
+    assert g.check_halt(950) is False            # duzeldi
+    assert g.halt_strikes == 0
+    assert not g.halted
 
 
 def test_riskguard_errors_and_day_roll():

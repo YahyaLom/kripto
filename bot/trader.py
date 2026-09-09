@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sqlite3
 import time
 from datetime import datetime, timezone
 
@@ -11,7 +12,7 @@ import pandas as pd
 
 from bot.config import Settings, normalize_allocation
 from bot.data import fetch_recent
-from bot.exchange import Exchange
+from bot.exchange import RETRYABLE, Exchange
 from bot.executor import LiveExecutor, PaperExecutor
 from bot.notifier import Notifier
 from bot.portfolio import Portfolio
@@ -20,6 +21,15 @@ from bot.strategy import evaluate_bar, prepare
 
 log = logging.getLogger("bot.trader")
 MIN_ORDER_USDT = 10.0
+
+# Bir olcumde sermayenin bu orandan fazla dusmesi gercek zarar degil, bozuk
+# bakiye okumasi sayilir; o turda risk korumasi calistirilmaz.
+MAX_EQUITY_DROP_PER_STEP = 0.25
+# Durdurulmus bot, panelden devam komutu geldi mi diye bu sikligla bakar.
+HALT_RECHECK_SECONDS = 60
+# Borsa kesintisi ve veritabani kilidi botun arizasi degildir: ardisik hata
+# sayacina yazilmaz, sadece beklenir.
+GECICI_HATALAR = RETRYABLE + (sqlite3.OperationalError,)
 
 
 class Trader:
@@ -56,7 +66,8 @@ class Trader:
         self.last_exit: dict[str, datetime] = portfolio.last_exit_times()
         self.allocation = self._load_allocation()
 
-        equity = self.equity()
+        self.last_good_equity = portfolio.get_float("last_equity", 0.0) or None
+        equity, nakit, poz_deger = self.equity_detay()
         r = settings.risk
         self.guard = RiskGuard(
             daily_loss_limit=r["daily_loss_limit"],
@@ -66,10 +77,17 @@ class Trader:
             day_start_equity=portfolio.get_float("day_start_equity", equity),
             day=portfolio.get_state("day", datetime.now(timezone.utc).strftime("%Y-%m-%d")),
         )
+        if portfolio.get_state("halted", "0") == "1":
+            self.guard.halted = True
+            self.guard.halt_reason = portfolio.get_state("halt_reason", "onceki durus") or "onceki durus"
         self._persist_guard()
         alloc_txt = ", ".join(f"{settings.profiles[n].label} %{v * 100:.0f}" for n, v in self.allocation.items())
-        log.info("%s baslatildi | sermaye=%.2f %s | acik pozisyon=%d | %d cift | dagilim: %s", mode.upper(), equity, self.quote, len(self.positions), len(settings.pairs), alloc_txt)
-        self.notify.send(f"Bot basladi ({mode}). Sermaye: {equity:.2f} {self.quote}, acik pozisyon: {len(self.positions)}. Dagilim: {alloc_txt}")
+        log.info("%s baslatildi | sermaye=%.2f %s (nakit %.2f + pozisyon %.2f) | acik pozisyon=%d | %d cift | dagilim: %s",
+                 mode.upper(), equity, self.quote, nakit, poz_deger, len(self.positions), len(settings.pairs), alloc_txt)
+        if self.guard.halted:
+            log.error("bot onceki durustan beri duruyor (%s), islem yapmayacak", self.guard.halt_reason)
+        else:
+            self.notify.send(f"Bot basladi ({mode}). Sermaye: {equity:.2f} {self.quote}, acik pozisyon: {len(self.positions)}. Dagilim: {alloc_txt}")
 
     # ---------- durum ----------
     def _load_allocation(self) -> dict[str, float]:
@@ -88,12 +106,32 @@ class Trader:
         if getattr(self.executor, "cash", None) is not None:
             self.pf.set_state("cash", str(self.executor.cash))
 
-    def equity(self, prices: dict[str, float] | None = None) -> float:
-        total = self.executor.free_cash()
+    def equity_detay(self, prices: dict[str, float] | None = None) -> tuple[float, float, float]:
+        """(toplam sermaye, nakit, acik pozisyonlarin degeri) doner."""
+        nakit = self.executor.free_cash()
+        poz_deger = 0.0
         for sym, pos in self.positions.items():
             px = prices[sym] if prices and sym in prices else self.ex.fetch_price(sym)
-            total += pos.value(px)
-        return total
+            poz_deger += pos.value(px)
+        return nakit + poz_deger, nakit, poz_deger
+
+    def equity(self, prices: dict[str, float] | None = None) -> float:
+        return self.equity_detay(prices)[0]
+
+    def _equity_guvenilir(self, equity: float, nakit: float, poz_deger: float) -> bool:
+        """Bir olcumde makul olmayan dusus varsa veri bozuktur, guard calismasin."""
+        ref = self.last_good_equity
+        if not ref or ref <= 0:
+            return True
+        if equity < ref * (1 - MAX_EQUITY_DROP_PER_STEP):
+            log.error(
+                "sermaye olcumu supheli: %.2f (onceki %.2f | nakit %.2f | pozisyon degeri %.2f | acik pozisyon %d). "
+                "Bu tur atlandi, risk korumasi calistirilmadi.",
+                equity, ref, nakit, poz_deger, len(self.positions),
+            )
+            self.notify.send("Sermaye olcumu supheli geldi, bot bu turu atladi. Borsa bakiye dondurmuyor olabilir.")
+            return False
+        return True
 
     def _profile_positions(self, profile_name: str) -> list[Position]:
         return [p for s, p in self.positions.items() if self.s.profile_of(s).name == profile_name]
@@ -212,7 +250,9 @@ class Trader:
                 self._close(sym, px, hit[0])
 
         # 2) yeni kapanmis mum var mi -> sinyal
-        equity = self.equity(prices)
+        equity, nakit, poz_deger = self.equity_detay(prices)
+        if not self._equity_guvenilir(equity, nakit, poz_deger):
+            return
         if self.guard.roll_day(equity):
             self.notify.send(f"Yeni gun. Sermaye: {equity:.2f} {self.quote}")
         if self.guard.check_halt(equity):
@@ -269,32 +309,65 @@ class Trader:
                     continue
                 self._open(sym, prices[sym], sig.atr, sig.reason, equity)
 
-        equity = self.equity(prices)
-        self.pf.snapshot_equity(equity, self.executor.free_cash())
+        equity, nakit, _ = self.equity_detay(prices)
+        self.pf.snapshot_equity(equity, nakit)
+        self.pf.set_state("last_equity", str(equity))
+        self.last_good_equity = equity
         self._persist_guard()
 
     def _halt(self) -> None:
         msg = f"BOT DURDU: {self.guard.halt_reason}. Acik pozisyonlar korunuyor, manuel kontrol gerekli."
         log.error(msg)
+        self.pf.set_state("halted", "1")
+        self.pf.set_state("halt_reason", self.guard.halt_reason)
         self.notify.send(msg)
 
     # ---------- ana dongu ----------
     def run(self) -> None:
         poll = self.s.loop["poll_seconds"]
         while True:
+            if self.guard.halted:
+                self._bekle()
+                continue
             try:
                 self.step()
                 self.guard.record_success()
             except KeyboardInterrupt:
                 log.info("kullanici durdurdu")
                 self.notify.send("Bot kullanici tarafindan durduruldu.")
-                break
+                return
             except Exception as e:
+                if isinstance(e, GECICI_HATALAR):
+                    log.warning("gecici sorun, dongu bekliyor: %s: %s", type(e).__name__, e)
+                    self.notify.send(f"Gecici sorun ({type(e).__name__}). Bot bekliyor, kendi kendine toparlanacak.")
+                    time.sleep(min(300, poll * 4))
+                    continue
                 log.exception("dongu hatasi: %s", e)
                 self.notify.send(f"HATA: {type(e).__name__}: {e}")
                 if self.guard.record_error():
                     self._halt()
-            if self.guard.halted:
-                log.error("bot durduruldu, cikiliyor")
-                break
+                    continue
             time.sleep(poll)
+
+    def _bekle(self) -> None:
+        """Durdurulmus bot surecten CIKMAZ, bekler.
+
+        Eskiden durunca surec kapaniyordu. Docker konteyneri hemen yeniden
+        baslatiyor, bot ayni noktada tekrar duruyor ve her turda iki Telegram
+        mesaji gidiyordu; sonsuz dongu buydu. Artik surec ayakta kalir ve
+        panelden devam ettirilene kadar bekler.
+        """
+        log.error("bot bekleme kipinde (%s). Panelden devam ettirilebilir.", self.guard.halt_reason)
+        while True:
+            time.sleep(HALT_RECHECK_SECONDS)
+            try:
+                if self.pf.get_state("halted", "0") != "1":
+                    self.guard.halted = False
+                    self.guard.halt_reason = ""
+                    self.guard.halt_strikes = 0
+                    self.guard.consecutive_errors = 0
+                    log.info("durus kaldirildi, islem dongusune donuluyor")
+                    self.notify.send("Bot devam ettirildi.")
+                    return
+            except Exception as e:
+                log.warning("durus durumu okunamadi: %s", e)

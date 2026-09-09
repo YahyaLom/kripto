@@ -61,7 +61,12 @@ class Portfolio:
     def __init__(self, db_path: Path, mode: str):
         db_path.parent.mkdir(parents=True, exist_ok=True)
         self.mode = mode
-        self.conn = sqlite3.connect(db_path)
+        # Bot ve panel ayni dosyayi paylasiyor. WAL kipi ve bekleme suresi
+        # olmadan yazma catismasi "database is locked" ile donguyu kesiyordu.
+        self.conn = sqlite3.connect(db_path, timeout=30.0)
+        self.conn.execute("PRAGMA journal_mode=WAL")
+        self.conn.execute("PRAGMA busy_timeout=30000")
+        self.conn.execute("PRAGMA synchronous=NORMAL")
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
         # eski veritabanlarina piramit kolonlarini ekle
