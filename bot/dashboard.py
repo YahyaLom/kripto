@@ -215,8 +215,13 @@ def _al_tut_serisi(equity: list) -> list:
         if not agirlik:
             return []
 
+        idx = pd.DatetimeIndex([pd.Timestamp(t) for t, _ in equity])
+        idx = idx.tz_localize("UTC") if idx.tz is None else idx.tz_convert("UTC")
+        son_ts = idx[-1]
+
         gun = max(3, (pd.Timestamp.now(tz="UTC") - bas_ts).days + 3)
         ex = Exchange(_settings.exchange["id"], "public")
+        anlik = _prices()
         toplam = None
         yatirilan = 0.0
         for sym, w in agirlik.items():
@@ -228,8 +233,18 @@ def _al_tut_serisi(equity: list) -> list:
             s = df.set_index("timestamp")["close"]
             if s.index.tz is None:
                 s.index = s.index.tz_localize("UTC")
-            s = s[s.index >= bas_ts]
-            if len(s) < 2:
+            # Giris fiyati: baslangic anindan onceki son kapanmis mum
+            oncekiler = s.index[s.index <= bas_ts]
+            ilk_ts = oncekiler[-1] if len(oncekiler) else (s.index[0] if len(s) else None)
+            if ilk_ts is None:
+                continue
+            s = s[s.index >= ilk_ts]
+            # Gun ici hareket gorunsun diye son fiyat da eklenir
+            su_anki = anlik.get(sym)
+            if su_anki:
+                s = pd.concat([s, pd.Series({son_ts: float(su_anki)})])
+            s = s[~s.index.duplicated(keep="last")].sort_index()
+            if s.empty:
                 continue
             deger = bas_para * w * (s / float(s.iloc[0]))
             toplam = deger if toplam is None else toplam.add(deger, fill_value=0.0)
@@ -238,8 +253,6 @@ def _al_tut_serisi(equity: list) -> list:
             return []
         toplam = toplam + bas_para * max(0.0, 1.0 - yatirilan)
 
-        idx = pd.DatetimeIndex([pd.Timestamp(t) for t, _ in equity])
-        idx = idx.tz_localize("UTC") if idx.tz is None else idx.tz_convert("UTC")
         birlesik = toplam.reindex(toplam.index.union(idx)).ffill().reindex(idx).ffill().bfill()
         return [[t.isoformat(), float(v)] for t, v in birlesik.items()]
     except Exception as e:
