@@ -326,6 +326,13 @@ class Trader:
     def run(self) -> None:
         poll = self.s.loop["poll_seconds"]
         while True:
+            # Panelden elle durdurulmus olabilir; bayrak her turda okunur.
+            try:
+                if not self.guard.halted and self.pf.get_state("halted", "0") == "1":
+                    self.guard.halted = True
+                    self.guard.halt_reason = self.pf.get_state("halt_reason") or "panelden durduruldu"
+            except Exception as e:
+                log.warning("durus bayragi okunamadi: %s", e)
             if self.guard.halted:
                 self._bekle()
                 continue

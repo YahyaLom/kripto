@@ -454,6 +454,10 @@ pre{background:var(--page);border:1px solid var(--border);border-radius:6px;padd
   <button class="primary" id="resumeBtn">Botu devam ettir</button>
   <span id="haltMsg" class="note"></span>
  </div>
+ <div id="runBox" style="display:none;margin-bottom:12px">
+  <button id="stopBtn">Botu durdur</button>
+  <span id="stopMsg" class="note">Yeni işlem açmayı durdurur. Açık pozisyonlar korunur.</span>
+ </div>
  <div class="tiles" id="liveTiles"></div>
 
  <div class="card"><h2>Sermaye dağılımı: büyük coinler / küçük coinler</h2>
@@ -550,6 +554,13 @@ $('#resumeBtn').onclick=async()=>{
   $('#haltMsg').textContent=' tamam, bot en geç bir dakika içinde devam eder.';loadLive()}
  catch(e){$('#haltMsg').innerHTML=' <span class="err">Hata: '+e.message+'</span>'}};
 
+$('#stopBtn').onclick=async()=>{
+ $('#stopMsg').textContent=' durduruluyor...';
+ try{const r=await fetch('/api/halt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:$('#mode').value,halted:true})});
+  const d=await r.json();if(d.error)throw new Error(d.error);
+  $('#stopMsg').textContent=' tamam, bot en geç 30 sn içinde duracak.';loadLive()}
+ catch(e){$('#stopMsg').innerHTML=' <span class="err">Hata: '+e.message+'</span>'}};
+
 // ---- canli ----
 let liveData=null;
 async function loadLive(){
@@ -561,6 +572,7 @@ function renderLive(d){
  d.profiles.forEach(p=>LABELS[p.name]=p.label);
  const durdu=d.state&&d.state.halted==='1';
  $('#haltBox').style.display=durdu?'':'none';
+ $('#runBox').style.display=durdu?'none':'';
  if(durdu)$('#haltReason').textContent='Sebep: '+(d.state.halt_reason||'bilinmiyor')+'. Açık pozisyonlar korunuyor, yeni işlem açılmıyor. Devam ettirmeden önce sebebi kontrol edin.';
  const eq=d.total_equity,eq0=d.equity.length?d.equity[0][1]:null;
  const unreal=d.positions.reduce((a,p)=>a+p.unrealized,0),real=d.trades.reduce((a,t)=>a+t.pnl,0);
