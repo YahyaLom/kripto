@@ -187,12 +187,72 @@ def set_halted(mode: str, halted: bool) -> None:
         pf.set_state("halt_reason", "")
 
 
+# ---------------------------------------------------------------- al-tut karsilastirmasi
+def _al_tut_serisi(equity: list) -> list:
+    """Bot yerine ilk gun ayni parayla coinleri alip bekleseydik ne olurdu.
+
+    Baslangic parasi botun ilk sermaye kaydidir. Para panelde secili dagilima
+    gore profillere, her profil icinde esit sekilde coinlere bolunur; hic
+    yatirilmayan kisim nakit olarak sabit kalir.
+    """
+    if len(equity) < 2:
+        return []
+    try:
+        bas_ts = pd.Timestamp(equity[0][0])
+        bas_ts = bas_ts.tz_localize("UTC") if bas_ts.tzinfo is None else bas_ts.tz_convert("UTC")
+        bas_para = float(equity[0][1])
+        if bas_para <= 0:
+            return []
+
+        alloc = _allocation()
+        agirlik: dict[str, float] = {}
+        for ad, prof in _settings.profiles.items():
+            pay = alloc.get(ad, 0.0)
+            if pay <= 0 or not prof.pairs:
+                continue
+            for sym in prof.pairs:
+                agirlik[sym] = agirlik.get(sym, 0.0) + pay / len(prof.pairs)
+        if not agirlik:
+            return []
+
+        gun = max(3, (pd.Timestamp.now(tz="UTC") - bas_ts).days + 3)
+        ex = Exchange(_settings.exchange["id"], "public")
+        toplam = None
+        yatirilan = 0.0
+        for sym, w in agirlik.items():
+            try:
+                df = load_history(ex, sym, _settings.timeframe, gun)
+            except Exception as e:
+                log.warning("al-tut icin %s verisi alinamadi: %s", sym, e)
+                continue
+            s = df.set_index("timestamp")["close"]
+            if s.index.tz is None:
+                s.index = s.index.tz_localize("UTC")
+            s = s[s.index >= bas_ts]
+            if len(s) < 2:
+                continue
+            deger = bas_para * w * (s / float(s.iloc[0]))
+            toplam = deger if toplam is None else toplam.add(deger, fill_value=0.0)
+            yatirilan += w
+        if toplam is None or toplam.empty:
+            return []
+        toplam = toplam + bas_para * max(0.0, 1.0 - yatirilan)
+
+        idx = pd.DatetimeIndex([pd.Timestamp(t) for t, _ in equity])
+        idx = idx.tz_localize("UTC") if idx.tz is None else idx.tz_convert("UTC")
+        birlesik = toplam.reindex(toplam.index.union(idx)).ffill().reindex(idx).ffill().bfill()
+        return [[t.isoformat(), float(v)] for t, v in birlesik.items()]
+    except Exception as e:
+        log.warning("al-tut serisi hesaplanamadi: %s", e)
+        return []
+
+
 # ---------------------------------------------------------------- canli durum
 def live_state(mode: str) -> dict:
     conn = _db()
     prices = _prices()
     quote = _settings.exchange["quote"]
-    positions, trades, equity, state, orders = [], [], [], {}, []
+    positions, trades, equity, state, orders, al_tut = [], [], [], {}, [], []
     if conn:
         for r in conn.execute("SELECT * FROM positions WHERE mode=? AND status='OPEN'", (mode,)):
             px = prices.get(r["symbol"], r["entry_price"])
@@ -213,6 +273,8 @@ def live_state(mode: str) -> dict:
         rows = conn.execute("SELECT ts, equity FROM equity WHERE mode=? ORDER BY ts", (mode,)).fetchall()
         step = max(1, len(rows) // 600)
         equity = [[r["ts"], r["equity"]] for r in rows[::step]]
+        if equity:
+            al_tut = _cached(f"altut:{mode}:{len(rows) // 50}", 900, lambda: _al_tut_serisi(equity))
         state = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM state WHERE mode=?", (mode,))}
         orders = [dict(r) for r in conn.execute("SELECT * FROM orders WHERE mode=? ORDER BY ts DESC LIMIT 50", (mode,))]
         conn.close()
@@ -273,6 +335,7 @@ def live_state(mode: str) -> dict:
 
     return {
         "mode": mode, "now": datetime.now(timezone.utc).isoformat(), "timeframe": _settings.timeframe, "quote": quote,
+        "al_tut": al_tut,
         "pairs": _settings.pairs, "prices": prices, "positions": positions, "trades": trades,
         "equity": equity, "state": state, "orders": orders, "cash": cash, "total_equity": total_equity,
         "holdings": holdings, "balance_source": balance_source, "allocation": alloc, "profiles": profiles,
@@ -475,7 +538,9 @@ pre{background:var(--page);border:1px solid var(--border);border-radius:6px;padd
 
  <div class="card"><h2>Param nerede?</h2><div class="wrap" id="holdTbl"></div><p class="note" id="holdNote"></p></div>
 
- <div class="card"><h2>Sermaye</h2><div class="chart" id="liveChart"></div></div>
+ <div class="card"><h2>Sermaye: bot ve al-tut karşılaştırması</h2>
+  <div class="legend"><span><i style="background:var(--s1)"></i>Bot</span><span><i style="background:var(--s2)"></i>Al-tut (ilk gün aynı parayla alıp bekleseydin)</span></div>
+  <div class="chart" id="liveChart"></div></div>
  <div class="card"><h2>Açık pozisyonlar</h2><div class="wrap" id="posTbl"></div></div>
  <div class="card"><h2>Sinyal durumu (son kapanan mum)</h2><div class="wrap" id="sigTbl"></div><p class="note">Alım için üç şart aynı mumda sağlanmalı ve hızlı EMA yavaş EMA'yı <b>o mumda</b> yukarı kesmeli. Şartlar sağlanıp kesişim geçmişte kaldıysa bot yeni kesişimi bekler.</p></div>
  <div class="card"><h2>Kapanan işlemler</h2><div class="wrap" id="trdTbl"></div></div>
@@ -575,6 +640,7 @@ function renderLive(d){
  $('#runBox').style.display=durdu?'none':'';
  if(durdu)$('#haltReason').textContent='Sebep: '+(d.state.halt_reason||'bilinmiyor')+'. Açık pozisyonlar korunuyor, yeni işlem açılmıyor. Devam ettirmeden önce sebebi kontrol edin.';
  const eq=d.total_equity,eq0=d.equity.length?d.equity[0][1]:null;
+ const altut=d.al_tut&&d.al_tut.length?d.al_tut[d.al_tut.length-1][1]:null;
  const unreal=d.positions.reduce((a,p)=>a+p.unrealized,0),real=d.trades.reduce((a,t)=>a+t.pnl,0);
  const wins=d.trades.filter(t=>t.pnl>0).length;
  $('#liveTiles').innerHTML=
@@ -583,7 +649,10 @@ function renderLive(d){
   tile('Açık pozisyon',d.positions.length,d.positions.length?'Anlık K/Z '+sgn(unreal)+' '+d.quote:'Bekliyor',cls(unreal))+
   tile('Kapanan işlem',d.trades.length,d.trades.length?'Kazanma %'+Math.round(wins/d.trades.length*100):'')+
   tile('Gerçekleşen K/Z',sgn(real)+' '+d.quote,'Komisyonlar düşülmüş',cls(real))+
-  tile('Zirve sermaye',d.state.peak_equity?fmt(+d.state.peak_equity):'-','Bot %'+Math.round(d.risk.max_drawdown_limit*100)+' düşüşte durur');
+  tile('Zirve sermaye',d.state.peak_equity?fmt(+d.state.peak_equity):'-','Bot %'+Math.round(d.risk.max_drawdown_limit*100)+' düşüşte durur')+
+  tile('Al-tut olsaydı',altut==null?'-':fmt(altut)+' '+d.quote,
+       altut!=null&&eq!=null?(eq>=altut?'Bot önde ':'Al-tut önde ')+fmt(Math.abs(eq-altut))+' '+d.quote:'İlk gün alıp bekleseydin',
+       altut!=null&&eq!=null?cls(eq-altut):'');
  if(!allocDirty){const v=Math.round((d.allocation.major||0)*100);$('#allocRange').value=v;showAlloc(v);$('#scnAlloc').value=v}
  $('#profCards').innerHTML=d.profiles.map(p=>`<div class="prof"><h3>${p.label} <span class="note">· %${Math.round(p.share*100)} pay</span></h3>
    <div class="row"><span>Coinler</span><span>${p.pairs.map(x=>x.split('/')[0]).join(', ')}</span></div>
@@ -596,7 +665,7 @@ function renderLive(d){
  const tot=d.holdings.reduce((a,h)=>a+h.value,0);
  $('#holdTbl').innerHTML=table([['Varlık',h=>h.asset],['Miktar',h=>fmt(h.amount,6)],['Değer ('+d.quote+')',h=>fmt(h.value)],['Pay',h=>tot?('%'+(h.value/tot*100).toFixed(1)):'-'],['Not',h=>h.note]],d.holdings);
  $('#holdNote').textContent=d.balance_source==='borsa'?'Kaynak: borsa hesabı (60 sn önbellek). Testnet hesabında bot almadan önce de bazı coinler vardı, onlar ayrıca işaretli.':d.balance_source==='paper'?'Kaynak: sanal cüzdan.':d.balance_source==='kasa'?'Kaynak: bot kasası. Bot hesabın tamamını değil, ayarlardaki sermayeyi kullanır; hesaptaki diğer coinler ve bakiye sayılmaz.':'Bakiye okunamadı: bu mod için .env anahtarı yok veya bağlantı hatası.';
- lineChart($('#liveChart'),[{name:'Sermaye',color:'var(--s1)',pts:d.equity}]);
+ lineChart($('#liveChart'),[{name:'Bot',color:'var(--s1)',pts:d.equity},{name:'Al-tut',color:'var(--s2)',pts:d.al_tut||[]}]);
  $('#posTbl').innerHTML=table([['Coin',p=>p.symbol],['Grup',p=>lab(p.profile)],['Kademe',p=>p.units||1],['Miktar',p=>fmt(p.qty,5)],['Ort. alış',p=>fmt(p.entry_price,4)],['Ödenen',p=>fmt(p.cost)],['Şimdi',p=>fmt(p.price,4)],['Değer',p=>fmt(p.value)],['Stop',p=>fmt(p.stop,4)],['En yüksek',p=>fmt(p.highest,4)],['K/Z',p=>sgn(p.unrealized)+' ('+pct(p.unrealized_pct)+')',p=>cls(p.unrealized)],['Açılış',p=>dt(p.opened_at)]],d.positions);
  $('#sigTbl').innerHTML=table([['Coin',s=>s.symbol],['Grup',s=>lab(s.profile)],['Mum',s=>dt(s.bar)],['Kapanış',s=>fmt(s.close,4)],['EMA hızlı',s=>fmt(s.ema_fast,4)],['EMA yavaş',s=>fmt(s.ema_slow,4)],['EMA trend',s=>fmt(s.ema_trend,4)],['RSI',s=>s.rsi.toFixed(1)],
   ['Trend ↑',s=>s.trend_up?'✓':'✗',s=>s.trend_up?'ok':'no'],['Hızlı>Yavaş',s=>s.fast_above_slow?'✓':'✗',s=>s.fast_above_slow?'ok':'no'],['RSI uygun',s=>s.rsi_ok?'✓':'✗',s=>s.rsi_ok?'ok':'no'],['Son AL sinyali',s=>dt(s.last_buy_signal)],['Şimdi alsa stop',s=>fmt(s.stop_if_buy_now,4)]],d.signals);
@@ -632,7 +701,7 @@ $('#tabLive').onclick=()=>{$('#live').hidden=false;$('#scn').hidden=true;$('#tab
 $('#tabScn').onclick=()=>{$('#live').hidden=true;$('#scn').hidden=false;$('#tabScn').classList.add('on');$('#tabLive').classList.remove('on')};
 $('#mode').onchange=loadLive;$('#run').onclick=runScenario;
 loadLive();setInterval(loadLive,60000);
-window.addEventListener('resize',()=>{if(liveData)lineChart($('#liveChart'),[{name:'Sermaye',color:'var(--s1)',pts:liveData.equity}])});
+window.addEventListener('resize',()=>{if(liveData)lineChart($('#liveChart'),[{name:'Bot',color:'var(--s1)',pts:liveData.equity},{name:'Al-tut',color:'var(--s2)',pts:liveData.al_tut||[]}])});
 if(location.hash==='#senaryo'){$('#tabScn').click();runScenario()}
 </script></body></html>
 """

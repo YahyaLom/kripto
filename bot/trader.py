@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
-from bot.config import Settings, normalize_allocation
+from bot.config import DB_PATH, Settings, normalize_allocation
 from bot.data import fetch_recent
 from bot.exchange import RETRYABLE, Exchange
 from bot.executor import LiveExecutor, PaperExecutor
@@ -18,6 +18,7 @@ from bot.notifier import Notifier
 from bot.portfolio import Portfolio
 from bot.risk import Position, RiskGuard, check_exit, check_partial, initial_stops, size_position, update_stop
 from bot.strategy import evaluate_bar, prepare
+from bot.telegram_komut import isaret, para, sebep_metni, yuzde
 
 log = logging.getLogger("bot.trader")
 MIN_ORDER_USDT = 10.0
@@ -62,6 +63,7 @@ class Trader:
 
         self.positions: dict[str, Position] = {p.symbol: p for p in portfolio.open_positions()}
         self.last_bar: dict[str, pd.Timestamp] = {}
+        self._son_fiyatlar: dict[str, float] = {}
         self.next_check: dict[str, float] = {}      # sym -> bir sonraki mum kontrol zamani (epoch sn)
         self.last_exit: dict[str, datetime] = portfolio.last_exit_times()
         self.allocation = self._load_allocation()
@@ -87,7 +89,24 @@ class Trader:
         if self.guard.halted:
             log.error("bot onceki durustan beri duruyor (%s), islem yapmayacak", self.guard.halt_reason)
         else:
-            self.notify.send(f"Bot basladi ({mode}). Sermaye: {equity:.2f} {self.quote}, acik pozisyon: {len(self.positions)}. Dagilim: {alloc_txt}")
+            self.notify.send(
+                f"\U0001f680 Bot başladı ({mode})\n"
+                f"Sermaye: {para(equity)} {self.quote} (nakit {para(nakit)} + coin {para(poz_deger)})\n"
+                f"Açık pozisyon: {len(self.positions)} · dağılım: {alloc_txt}\n"
+                f"Komut listesi için @info yaz."
+            )
+
+        # Telegram komut dinleyici: kullanici @cuzdan, @kripto gibi mesajlar yazip
+        # cevap alabilsin. Ayri bir is parcaciginda, kendi baglantilariyla calisir.
+        self.komut_dinleyici = None
+        if self.notify.enabled:
+            try:
+                from bot.telegram_komut import baslat as _komut_baslat
+                self.komut_dinleyici = _komut_baslat(
+                    self.notify.token, self.notify.chat_id, DB_PATH, mode, self.quote, settings.exchange["id"]
+                )
+            except Exception as e:
+                log.warning("Telegram komut dinleyici baslatilamadi: %s", e)
 
     # ---------- durum ----------
     def _load_allocation(self) -> dict[str, float]:
@@ -133,6 +152,15 @@ class Trader:
             return False
         return True
 
+    def _cuzdan_satiri(self) -> str:
+        """Bildirimlerin sonuna eklenen guncel cuzdan ozeti."""
+        try:
+            toplam, nakit, poz = self.equity_detay(self._son_fiyatlar)
+            return f"Güncel cüzdan: {para(toplam)} {self.quote} (nakit {para(nakit)} + coin {para(poz)})"
+        except Exception as e:
+            log.warning("cuzdan ozeti hesaplanamadi: %s", e)
+            return ""
+
     def _profile_positions(self, profile_name: str) -> list[Position]:
         return [p for s, p in self.positions.items() if self.s.profile_of(s).name == profile_name]
 
@@ -169,10 +197,18 @@ class Trader:
         self.pf.add_position(pos)
         self.pf.log_order(sym, "BUY", fill.qty, fill.price, fill.fee, fill.order_id, reason)
         self.positions[sym] = pos
-        tp_txt = f"{tp:.2f}" if tp != float("inf") else "yok (iz suren stop)"
-        msg = f"ALIM {sym} [{prof.label}] | {fill.qty:.6f} @ {fill.price:.4f} | tutar {fill.qty * fill.price:.2f} | stop {stop:.4f} | hedef {tp_txt} | {reason}"
-        log.info(msg)
-        self.notify.send(msg)
+        tp_txt = para(tp, 4) if tp != float("inf") else "yok (iz süren stop)"
+        tutar = fill.qty * fill.price
+        coin = sym.split("/")[0]
+        log.info("ALIM %s [%s] | %.6f @ %.4f | tutar %.2f | stop %.4f | %s",
+                 sym, prof.label, fill.qty, fill.price, tutar, stop, reason)
+        self.notify.send(
+            f"\U0001f7e2 ALIŞ · {sym}\n"
+            f"{para(tutar)} {self.quote} karşılığında {para(fill.qty, 6)} {coin} alındı\n"
+            f"Fiyat {para(fill.price, 4)} · stop {para(stop, 4)} · hedef {tp_txt}\n"
+            f"Sebep: {reason}\n"
+            f"{self._cuzdan_satiri()}"
+        )
 
     def _add_unit(self, sym: str, price: float, equity: float) -> None:
         """Piramit: trend lehimize gittiyse pozisyona kademe ekler."""
@@ -194,9 +230,17 @@ class Trader:
         pos.add(fill.qty, fill.price, fill.fee)
         self.pf.update_position(pos)
         self.pf.log_order(sym, "BUY", fill.qty, fill.price, fill.fee, fill.order_id, f"PIRAMIT kademe {pos.units}")
-        msg = f"KADEME {sym} [{prof.label}] | +{fill.qty:.6f} @ {fill.price:.4f} | kademe {pos.units} | toplam {pos.qty:.6f} ort {pos.entry_price:.4f} | stop {pos.stop:.4f}"
-        log.info(msg)
-        self.notify.send(msg)
+        coin = sym.split("/")[0]
+        log.info("KADEME %s [%s] | +%.6f @ %.4f | kademe %d | toplam %.6f ort %.4f",
+                 sym, prof.label, fill.qty, fill.price, pos.units, pos.qty, pos.entry_price)
+        self.notify.send(
+            f"\U0001f535 EK ALIŞ · {sym}\n"
+            f"{para(fill.qty * fill.price)} {self.quote} karşılığında {para(fill.qty, 6)} {coin} daha alındı "
+            f"({pos.units}. kademe)\n"
+            f"Fiyat {para(fill.price, 4)} · toplam {para(pos.qty, 6)} {coin} · ortalama {para(pos.entry_price, 4)}\n"
+            f"Stop {para(pos.stop, 4)}\n"
+            f"{self._cuzdan_satiri()}"
+        )
 
     def _partial(self, sym: str, qty: float, price: float, sp: dict) -> None:
         """Kismi kar alma: pozisyonun bir kismini satar, kalan iz suren stop ile kosar."""
@@ -210,9 +254,16 @@ class Trader:
             pos.stop = max(pos.stop, pos.entry_price * (1 + float(sp.get("breakeven_buffer", 0.003))))
         self.pf.update_position(pos)
         self.pf.log_order(sym, "SELL", fill.qty, fill.price, fill.fee, fill.order_id, "PARTIAL kismi kar")
-        msg = f"KISMI SATIS {sym} | {fill.qty:.6f} @ {fill.price:.4f} | PnL {pnl:+.2f} {self.quote} | kalan {pos.qty:.6f} | stop {pos.stop:.4f}"
-        log.info(msg)
-        self.notify.send(msg)
+        coin = sym.split("/")[0]
+        etiket = "Kâr" if pnl >= 0 else "Zarar"
+        log.info("KISMI SATIS %s | %.6f @ %.4f | PnL %+.2f | kalan %.6f", sym, fill.qty, fill.price, pnl, pos.qty)
+        self.notify.send(
+            f"\U0001f7e1 KISMİ SATIŞ · {sym}\n"
+            f"{para(fill.qty, 6)} {coin} satıldı, {para(fill.price * fill.qty)} {self.quote} karşılığında\n"
+            f"{etiket}: {isaret(pnl)} {self.quote}\n"
+            f"Kalan {para(pos.qty, 6)} {coin} · stop {para(pos.stop, 4)}\n"
+            f"{self._cuzdan_satiri()}"
+        )
 
     def _close(self, sym: str, price: float, reason: str) -> None:
         pos = self.positions[sym]
@@ -223,14 +274,24 @@ class Trader:
         self.pf.log_order(sym, "SELL", fill.qty, fill.price, fill.fee, fill.order_id, reason)
         del self.positions[sym]
         pct = pnl / (pos.entry_price * pos.qty)
-        msg = f"SATIS {sym} | {fill.qty:.6f} @ {fill.price:.4f} | {reason} | PnL {pnl:+.2f} {self.quote} ({pct:+.2%})"
-        log.info(msg)
-        self.notify.send(msg)
+        coin = sym.split("/")[0]
+        simge = "\U0001f534" if pnl < 0 else "\U0001f7e2"
+        etiket = "Zarar" if pnl < 0 else "Kâr"
+        log.info("SATIS %s | %.6f @ %.4f | %s | PnL %+.2f (%+.2f%%)",
+                 sym, fill.qty, fill.price, reason, pnl, pct * 100)
+        self.notify.send(
+            f"{simge} SATIŞ · {sym}\n"
+            f"{para(fill.qty, 6)} {coin} satıldı, {para(fill.price * fill.qty)} {self.quote} karşılığında\n"
+            f"{etiket}: {isaret(pnl)} {self.quote} ({yuzde(pct)})\n"
+            f"Sebep: {sebep_metni(reason)}\n"
+            f"{self._cuzdan_satiri()}"
+        )
 
     # ---------- tek tur ----------
     def step(self) -> None:
         pairs = self.s.pairs
         prices: dict[str, float] = {sym: self.ex.fetch_price(sym) for sym in pairs}
+        self._son_fiyatlar = prices
 
         # 0) panelden dagilim degismis mi
         new_alloc = self._load_allocation()
