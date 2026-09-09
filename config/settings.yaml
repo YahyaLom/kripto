@@ -120,7 +120,7 @@ paper:
 # Bot kasasi: bot hesaptaki tum bakiyeyi degil, sadece bu tutari kullanir (hesaptaki diger coinler sayilmaz).
 # null = hesaptaki tum serbest USDT. Testnet'te 1000 -> gercek para provasi. Gercek parada da baslangicta kucuk tutun.
 testnet:
-  capital: 100
+  capital: 1000
 live:
   capital: null
 
